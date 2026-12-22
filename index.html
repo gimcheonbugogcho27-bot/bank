@@ -186,7 +186,7 @@ const $ = id => document.getElementById(id);
 const CFG = {
   startWallet: 20000,         // 시작 지갑 현금
   startBank: 120000,          // 시작 통장 잔액
-  salary: 10000,              // 매달 용돈(월급) 입금
+  salary: 30000,              // 매달 용돈(월급) 입금
   saveRate: 0.05,             // 예금 이자 (만기 이자율)
   saveTerm: 3,                // 예금 기간 (개월)
   installMonthly: 5000,       // 적금 월 납입액
@@ -306,7 +306,7 @@ let s = fresh();
 let current = null;            // 지금 열려 있는 창구 화면
 let tab = 'home';
 let quizIdx = 0, quizScore = 0;
-const SAVE_KEY = 'gyeongbuk-bank-save-v3';
+const SAVE_KEY = 'gyeongbuk-bank-save-v4';
 // 가상의 계좌번호표 (실제 계좌가 아니에요)
 const RECIPIENTS = [
   { name: '김똑디', rel: '엄마', acc: '110-1234-0001', bank: '경북교육은행', fee: 0 },
@@ -560,6 +560,34 @@ function coinSwap(kind) {
   return '✅ 백원 동전 10개를 천원권 1장으로 바꿨어요.\n금액은 똑같이 1,000원이에요.';
 }
 
+// ===== 지출 안전장치: 12개월 뒤 총자산이 마이너스가 되지 않게 해요 =====
+// 매달 용돈(30,000원)이 공과금 + 연체료 + 대출 이자보다 많으므로,
+// 쓸 때마다 '환율이 가장 낮을 때의 순자산'이 0원 이상이면 마지막 총자산도 0원 이상이에요.
+function safeNet() {
+  const low = c => Math.round(s.fx[c] * Math.min(...CFG.rates[c]) / CUR[c].per);
+  return netWorth() - Object.keys(CUR).reduce((a, c) => a + fxValue(c) - low(c), 0);
+}
+
+function guard(spend) {
+  return function (...args) {
+    const before = JSON.stringify(s);
+    const msg = spend(...args);
+    if (safeNet() < 0) {
+      s = JSON.parse(before);
+      return '❌ 이만큼 쓰면 공과금과 빚을 갚고 남는 돈이 마이너스가 돼요. 다음 달 용돈을 받은 뒤에 써 보세요.';
+    }
+    return msg;
+  };
+}
+send = guard(send);
+buyFx = guard(buyFx);
+payCash = guard(payCash);
+payCheck = guard(payCheck);
+payCredit = guard(payCredit);
+payMedCheck = guard(payMedCheck);
+payMedCash = guard(payMedCash);
+payInsurance = guard(payInsurance);
+
 // ===== 한 달 지나기: 이자·용돈·공과금·환율이 한꺼번에 움직여요 =====
 function nextMonth() {
   if (s.finished) return;
@@ -644,6 +672,7 @@ function nextMonth() {
   if (s.month >= CFG.lastMonth) {
     ev.push('🏁 마지막 12개월차예요! 필요한 거래를 마친 뒤 🧾 연말정산을 하면 은행 체험이 끝나요.');
     setTab('tax');
+    current = showTax;
   }
   current(`📅 ${s.month}개월차가 되었어요!\n` + ev.join('\n'));
 }
@@ -1075,6 +1104,7 @@ function drawGuide() {
     <h3>🚀 시작하기</h3>
     <ul>
       <li>시작 금액: 지갑 20,000원, 통장 120,000원이에요.</li>
+      <li>돈을 쓸 때 남는 돈이 마이너스가 될 것 같으면 결제가 멈춰요.</li>
       <li>오른쪽 <b>📋 업무 메뉴</b>에서 거래를 고르고, 가운데 <b>💬 은행 창구</b>에서 안내에 따라 해요.</li>
       <li>거래를 마쳤으면 상단의 <b>📅 한 달 지나기</b>를 눌러 다음 달로 넘어가요.</li>
     </ul>
@@ -1105,7 +1135,7 @@ function drawGuide() {
 
     <h3>📅 한 달 지나기를 누르면 생기는 일</h3>
     <ul>
-      <li>💵 용돈 10,000원이 통장에 들어와요.</li>
+      <li>💵 용돈 30,000원이 통장에 들어와요.</li>
       <li>🤝 빌린 돈이 있으면 이자가 빚에 더해져요.</li>
       <li>🎉 예금 만기가 되면 알려 줘요. 🏦 예금 메뉴에서 "만기 받기"를 눌러야 돈이 들어와요.</li>
       <li>💳 신용카드값을 통장에서 내요. 돈이 모자라면 연체료가 붙어요.</li>
