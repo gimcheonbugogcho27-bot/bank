@@ -1,0 +1,614 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>경북교육은행 체험 (보완판)</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; padding: 20px 12px;
+    font-family: 'Noto Sans KR', 'Malgun Gothic', sans-serif;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: #333;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; background: #fff; border-radius: 24px; padding: 22px; box-shadow: 0 20px 60px rgba(0,0,0,.3); }
+  .top { text-align: center; border-bottom: 3px solid #667eea; padding-bottom: 14px; margin-bottom: 18px; }
+  .logo { font-size: 28px; font-weight: 700; color: #667eea; }
+  .sub { font-size: 15px; color: #666; margin-top: 4px; }
+  .bar { display: flex; gap: 10px; justify-content: center; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+  .chip { background: #f0f3ff; border-radius: 999px; padding: 6px 14px; font-weight: 700; color: #4a56c9; font-size: 14px; }
+  .btn-next { background: #ff7a59; color: #fff; border: none; border-radius: 999px; padding: 10px 18px; font-size: 15px; font-weight: 700; cursor: pointer; }
+  .btn-next:hover { background: #e9663f; }
+  .btn-ghost { background: #eee; border: none; border-radius: 999px; padding: 8px 14px; cursor: pointer; font-size: 13px; }
+  .grid { display: grid; grid-template-columns: 1fr 1.25fr 1fr; gap: 16px; }
+  .panel { background: #f7f8fc; border-radius: 16px; padding: 16px; }
+  .panel h2 { margin: 0 0 12px; font-size: 18px; color: #333; }
+  .acc-row { background: #fff; border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  .acc-name { font-size: 13px; color: #666; }
+  .acc-val { font-size: 18px; font-weight: 700; color: #4a56c9; }
+  .acc-note { font-size: 12px; color: #888; margin-top: 2px; }
+  .acc-row.debt .acc-val { color: #d9534f; }
+  .net { margin-top: 10px; background: #667eea; color: #fff; border-radius: 12px; padding: 12px; text-align: center; font-size: 15px; }
+  .net b { font-size: 22px; }
+  .message { white-space: pre-line; background: #fff; border-radius: 12px; padding: 16px; min-height: 180px; font-size: 16px; line-height: 1.65; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; justify-content: center; }
+  .action-btn { background: #667eea; color: #fff; border: none; border-radius: 10px; padding: 12px 16px; font-size: 15px; font-weight: 700; cursor: pointer; }
+  .action-btn:hover { background: #5568d3; }
+  .action-btn.secondary { background: #95a5a6; }
+  .action-btn:disabled { background: #ccc; cursor: not-allowed; }
+  .menu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
+  .menu-btn { background: linear-gradient(135deg, #667eea, #764ba2); color: #fff; border: none; border-radius: 12px; padding: 14px 6px; font-weight: 700; cursor: pointer; font-size: 15px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .menu-btn .ic { font-size: 26px; }
+  .menu-btn small { font-size: 11px; opacity: .9; font-weight: 400; }
+  .menu-btn:hover { transform: translateY(-2px); }
+  .tabs { margin-top: 18px; }
+  .tab-bar { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+  .tab-btn { border: none; background: #dfe3f5; border-radius: 999px; padding: 8px 16px; cursor: pointer; font-weight: 700; color: #444; }
+  .tab-btn.on { background: #667eea; color: #fff; }
+  .log-item { display: flex; justify-content: space-between; background: #fff; border-radius: 8px; padding: 9px 12px; margin-bottom: 6px; font-size: 14px; }
+  .log-m { color: #999; font-size: 12px; white-space: nowrap; margin-left: 10px; }
+  .term { background: #fff; border-radius: 10px; padding: 10px 14px; margin-bottom: 8px; font-size: 15px; }
+  .term b { color: #4a56c9; }
+  .quiz-q { font-size: 16px; font-weight: 700; margin-bottom: 10px; }
+  .quiz-opt { display: block; width: 100%; text-align: left; background: #fff; border: 2px solid #dfe3f5; border-radius: 10px; padding: 10px 12px; margin-bottom: 6px; cursor: pointer; font-size: 15px; }
+  .quiz-opt:hover:not(:disabled) { border-color: #667eea; }
+  .quiz-exp { margin-top: 8px; font-size: 14px; color: #555; background: #fff8e6; border-radius: 8px; padding: 10px; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } .message { min-height: 120px; } }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="top">
+    <div class="logo">🏦 경북교육은행</div>
+    <div class="sub">한 달씩 지나며 예금·적금·대출·환율·공과금이 어떻게 움직이는지 직접 체험해 봐요</div>
+    <div class="bar">
+      <span class="chip" id="monthChip">📅 1개월차</span>
+      <span class="chip" id="rateChip">💱 1달러 = 1,000원</span>
+      <button class="btn-next" onclick="nextMonth()">📅 한 달 지나기</button>
+      <button class="btn-ghost" onclick="resetAll()">🔄 처음부터</button>
+    </div>
+  </header>
+
+  <div class="grid">
+    <section class="panel">
+      <h2>📒 내 계좌</h2>
+      <div id="accounts"></div>
+      <div class="net">💎 순자산 (자산 − 부채)<br><b id="netWorth">0원</b></div>
+    </section>
+
+    <section class="panel">
+      <h2>💬 은행 창구</h2>
+      <div id="message" class="message"></div>
+      <div id="actions" class="actions"></div>
+    </section>
+
+    <section class="panel">
+      <h2>📋 업무 메뉴</h2>
+      <div class="menu-grid">
+        <button class="menu-btn" onclick="open(showDeposit)"><span class="ic">💰</span>입금<small>지갑 → 통장</small></button>
+        <button class="menu-btn" onclick="open(showWithdraw)"><span class="ic">🏧</span>출금<small>통장 → 지갑</small></button>
+        <button class="menu-btn" onclick="open(showSaving)"><span class="ic">🏦</span>예금<small>한꺼번에 맡기기</small></button>
+        <button class="menu-btn" onclick="open(showInstall)"><span class="ic">📆</span>적금<small>매달 나눠 넣기</small></button>
+        <button class="menu-btn" onclick="open(showLoan)"><span class="ic">🤝</span>대출<small>빌리고 이자 내기</small></button>
+        <button class="menu-btn" onclick="open(showSend)"><span class="ic">📩</span>송금<small>수수료 알아보기</small></button>
+        <button class="menu-btn" onclick="open(showExchange)"><span class="ic">🌍</span>환전<small>환율 확인</small></button>
+        <button class="menu-btn" onclick="open(showCard)"><span class="ic">💳</span>카드<small>체크 · 신용</small></button>
+        <button class="menu-btn" onclick="open(showBills)"><span class="ic">💡</span>공과금<small>자동이체</small></button>
+        <button class="menu-btn" onclick="open(showCoin)"><span class="ic">🟡</span>화폐교환<small>지폐 ↔ 동전</small></button>
+      </div>
+    </section>
+  </div>
+
+  <section class="panel tabs">
+    <div class="tab-bar">
+      <button class="tab-btn on" data-tab="log" onclick="setTab('log')">📋 거래 내역</button>
+      <button class="tab-btn" data-tab="dict" onclick="setTab('dict')">📖 용어 사전</button>
+      <button class="tab-btn" data-tab="quiz" onclick="setTab('quiz')">✏️ 퀴즈</button>
+    </div>
+    <div id="tabBody"></div>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+
+// ===== 설정값: 선생님이 바꿔서 난이도를 조절할 수 있어요 =====
+const CFG = {
+  salary: 10000,              // 매달 용돈(월급) 입금
+  saveRate: 0.05,             // 예금 이자 (만기 이자율)
+  saveTerm: 3,                // 예금 기간 (개월)
+  installMonthly: 5000,       // 적금 월 납입액
+  installTerm: 6,             // 적금 납입 횟수 (개월)
+  installRate: 0.03,          // 적금 이자율
+  loanRate: 0.02,             // 대출 이자 (매달 빚에 더해짐)
+  loanLimit: 50000,           // 대출 한도
+  cardLimit: 30000,           // 신용카드 한도
+  lateFee: 1000,              // 연체료
+  bills: [['전기', 8000], ['수도', 5000], ['가스', 12000]],   // 매달 자동이체 공과금
+  rates: [1000, 1050, 980, 1030, 1100, 1020]                  // 매달 바뀌는 환율 (1달러당 원)
+};
+
+const DICT = [
+  ['입금', '지갑의 현금을 통장에 넣는 것이에요.'],
+  ['출금', '통장의 돈을 꺼내 지갑으로 가져가는 것이에요.'],
+  ['통장(입출금)', '언제든 넣고 뺄 수 있는 계좌예요.'],
+  ['예금', '돈을 은행에 맡기고, 정해진 기간(만기) 뒤 이자를 받는 저축이에요. 한꺼번에 맡겨요.'],
+  ['적금', '매달 조금씩 나눠 넣고, 만기에 모은 돈과 이자를 받는 저축이에요.'],
+  ['만기', '예금·적금의 약속된 기간이 끝나는 때예요.'],
+  ['중도해지', '만기 전에 찾는 것이에요. 이자를 받지 못해요.'],
+  ['이자', '돈을 맡기면 은행이 주는 돈, 빌리면 은행에 내는 돈이에요.'],
+  ['복리', '이자에도 또 이자가 붙는 것이에요. 대출 빚이 점점 늘어나는 이유예요.'],
+  ['대출', '은행에서 돈을 빌리는 것이에요. 이자와 함께 갚아야 해요.'],
+  ['송금', '다른 사람에게 돈을 보내는 것이에요.'],
+  ['수수료', '은행 거래를 할 때 내는 돈이에요. 다른 은행으로 보낼 때 내기도 해요.'],
+  ['환율', '다른 나라 돈과 우리 돈을 바꾸는 비율이에요. 달마다 바뀌어요.'],
+  ['환전', '우리 돈을 다른 나라 돈으로 바꾸거나, 그 반대로 바꾸는 것이에요.'],
+  ['자동이체', '정해진 날에 통장에서 자동으로 돈이 빠져나가는 것이에요.'],
+  ['공과금', '전기·수도·가스처럼 생활에 필요한 요금이에요.'],
+  ['연체', '정해진 날까지 돈을 내지 못하는 것이에요. 연체료가 붙어요.'],
+  ['체크카드', '통장 잔액에서 바로 빠져나가는 카드예요.'],
+  ['신용카드', '먼저 쓰고 다음 달에 카드값으로 갚는 카드예요. 한도가 있어요.'],
+  ['자산 / 부채 / 순자산', '가진 돈 / 갚아야 할 돈 / 자산에서 부채를 뺀, 나의 진짜 재산이에요.'],
+  ['화폐교환', '지폐와 동전처럼 돈의 모양만 바꾸는 것이에요. 금액은 같아요.']
+];
+
+const QUIZ = [
+  { q: '매달 조금씩 나눠 넣고, 만기에 이자와 함께 받는 저축은?', o: ['예금', '적금', '대출', '송금'], a: 1,
+    e: '적금은 매달 나눠 넣는 저축이에요. 예금은 한꺼번에 맡겨요.' },
+  { q: '빌린 돈의 이자에도 또 이자가 붙는 것을 무엇이라고 할까요?', o: ['환율', '수수료', '복리', '중도해지'], a: 2,
+    e: '이자에 이자가 붙는 것을 복리라고 해요. 게임에서 대출 빚이 매달 조금씩 늘어나는 것을 확인해 보세요.' },
+  { q: '신용카드로 3,000원을 쓰면 언제 돈이 빠져나갈까요?', o: ['바로 지갑에서', '바로 통장에서', '다음 달 카드값으로 청구', '만기 때'], a: 2,
+    e: '신용카드는 먼저 쓰고 다음 달에 카드값으로 갚아요. 체크카드는 통장에서 바로 빠져요.' },
+  { q: '예금을 만기 전에 찾으면 어떻게 될까요?', o: ['이자를 포함해 모두 받는다', '원금만 돌려받는다 (이자 없음)', '원금의 두 배를 받는다', '아무것도 받지 못한다'], a: 1,
+    e: '만기 전 중도해지는 이자를 받지 못해요. 원금만 돌려받아요.' },
+  { q: '1달러가 1,000원에서 1,050원으로 올랐어요. 달러의 가치는?', o: ['떨어졌다', '올랐다', '변하지 않았다', '0원이 되었다'], a: 1,
+    e: '환율이 오르면 달러 1개를 사는 데 원화가 더 필요하니 달러의 가치가 올라요.' },
+  { q: '자산에서 부채를 뺀 것을 무엇이라고 할까요?', o: ['수수료', '순자산', '이율', '공과금'], a: 1,
+    e: '순자산 = 자산(지갑+통장+예금+적금+달러) − 부채(대출, 카드값, 미납 공과금)예요.' }
+];
+
+// ===== 상태 =====
+function fresh() {
+  return {
+    month: 1, wallet: 10000, bank: 50000,
+    savings: [],               // 예금 목록 {amount, start}
+    install: null,             // 적금 {paid, count}
+    paidInstallMonth: 0,       // 적금을 마지막으로 넣은 달
+    loan: 0,                   // 대출 빚 (이자 포함)
+    usd: 0,                    // 달러 보유액
+    cardBill: 0,               // 다음 달에 낼 신용카드값
+    billDue: 0,                // 미납 공과금
+    log: []
+  };
+}
+let s = fresh();
+let current = null;            // 지금 열려 있는 창구 화면
+let tab = 'log';
+let quizIdx = 0, quizScore = 0;
+
+// ===== 공통 도우미 =====
+const won = n => Math.round(n).toLocaleString('ko-KR') + '원';
+const r2 = x => Math.round(x * 100) / 100;
+const rateAt = m => CFG.rates[(m - 1) % CFG.rates.length];
+const rate = () => rateAt(s.month);
+const billTotal = () => CFG.bills.reduce((a, b) => a + b[1], 0);
+const back = () => ({ label: '처음으로', sec: true, go: showHome });
+
+function note(text) {
+  s.log.unshift({ m: s.month, t: text });
+  if (s.log.length > 60) s.log.pop();
+}
+
+function netWorth() {
+  const sav = s.savings.reduce((a, b) => a + b.amount, 0);
+  const inst = s.install ? s.install.paid : 0;
+  const assets = s.wallet + s.bank + sav + inst + Math.round(s.usd * rate());
+  const debts = s.loan + s.cardBill + s.billDue;
+  return assets - debts;
+}
+
+// ===== 거래 함수 (결과 문장을 돌려줌) =====
+function deposit(amt) {
+  if (s.wallet < amt) return '❌ 지갑에 현금이 부족해요.';
+  s.wallet -= amt; s.bank += amt;
+  note(`입금 ${won(amt)}`);
+  return `✅ 지갑에서 통장으로 ${won(amt)}을 입금했어요.`;
+}
+
+function withdraw(amt) {
+  if (s.bank < amt) return '❌ 통장 잔액이 부족해요!';
+  s.bank -= amt; s.wallet += amt;
+  note(`출금 ${won(amt)}`);
+  return `✅ 통장에서 지갑으로 ${won(amt)}을 찾았어요.`;
+}
+
+function openSaving(amt) {
+  if (s.bank < amt) return '❌ 통장 잔액이 부족해요!';
+  s.bank -= amt;
+  s.savings.push({ amount: amt, start: s.month });
+  note(`예금 가입 ${won(amt)} (${CFG.saveTerm}개월 뒤 만기)`);
+  return `✅ ${won(amt)}을 예금에 맡겼어요. ${s.month + CFG.saveTerm}개월차에 만기가 돼요.`;
+}
+
+function breakSaving(i) {
+  const sv = s.savings.splice(i, 1)[0];
+  s.bank += sv.amount;
+  note(`예금 중도해지 ${won(sv.amount)} (이자 0원)`);
+  return `⚠️ 만기 전에 찾아서 이자를 받지 못했어요. ${won(sv.amount)}만 돌려받았어요.`;
+}
+
+function joinInstall() {
+  if (s.install) return '이미 적금에 가입했어요.';
+  s.install = { paid: 0, count: 0 };
+  note('적금 가입');
+  return `✅ 적금에 가입했어요! 매달 ${won(CFG.installMonthly)}씩 ${CFG.installTerm}번 넣어요.`;
+}
+
+function payInstall() {
+  if (!s.install) return '❌ 먼저 적금에 가입해 주세요.';
+  if (s.install.count >= CFG.installTerm) return '이미 모두 넣었어요. 만기를 기다려요!';
+  if (s.paidInstallMonth === s.month) return '이번 달에는 이미 넣었어요. "한 달 지나기"를 누르면 다음 달에 넣을 수 있어요.';
+  if (s.bank < CFG.installMonthly) return '❌ 통장 잔액이 부족해요!';
+  s.bank -= CFG.installMonthly;
+  s.install.paid += CFG.installMonthly;
+  s.install.count++;
+  s.paidInstallMonth = s.month;
+  note(`적금 납입 ${won(CFG.installMonthly)} (${s.install.count}/${CFG.installTerm}회)`);
+  return `✅ 적금 ${s.install.count}/${CFG.installTerm}회차 납입 완료!`;
+}
+
+function borrow(amt) {
+  if (s.loan + amt > CFG.loanLimit) return `❌ 대출 한도(${won(CFG.loanLimit)})를 넘을 수 없어요.`;
+  s.loan += amt; s.bank += amt;
+  note(`대출 ${won(amt)}`);
+  return `✅ ${won(amt)}을 빌렸어요. 이자와 함께 꼭 갚아야 해요!`;
+}
+
+function repay(amt) {
+  if (s.loan === 0) return '빌린 돈이 없어요.';
+  const pay = Math.min(amt, s.loan);
+  if (s.bank < pay) return `❌ 통장 잔액이 부족해요. ${won(pay)}이 필요해요.`;
+  s.bank -= pay; s.loan -= pay;
+  note(`대출 상환 ${won(pay)}`);
+  return `✅ ${won(pay)}을 갚았어요. 남은 빚은 ${won(s.loan)}이에요.`;
+}
+
+function send(name, amt, fee) {
+  const cost = amt + fee;
+  if (s.bank < cost) return `❌ 통장 잔액이 부족해요! (송금 ${won(amt)} + 수수료 ${won(fee)} = ${won(cost)})`;
+  s.bank -= cost;
+  note(`${name}에게 송금 ${won(amt)} (수수료 ${won(fee)})`);
+  return `✅ ${name}에게 ${won(amt)}을 보냈어요. 수수료 ${won(fee)}도 함께 냈어요.`;
+}
+
+function toUsd(krw) {
+  if (s.bank < krw) return '❌ 통장 잔액이 부족해요!';
+  const r = rate();
+  const got = r2(krw / r);
+  s.bank -= krw;
+  s.usd = r2(s.usd + got);
+  note(`환전 ${won(krw)} → $${got.toFixed(2)} (환율 ${won(r)})`);
+  return `✅ ${won(krw)}을 $${got.toFixed(2)}로 바꿨어요. (지금 환율 1달러 = ${won(r)})`;
+}
+
+function toKrw() {
+  if (s.usd === 0) return '❌ 바꿀 달러가 없어요.';
+  const r = rate();
+  const usd = s.usd;
+  const krw = Math.floor(usd * r);
+  s.usd = 0; s.bank += krw;
+  note(`환전 $${usd.toFixed(2)} → ${won(krw)} (환율 ${won(r)})`);
+  return `✅ $${usd.toFixed(2)}를 ${won(krw)}으로 바꿨어요.`;
+}
+
+function cardCheck(amt) {
+  if (s.bank < amt) return '❌ 통장 잔액이 부족해요! 체크카드는 통장에서 바로 빠져요.';
+  s.bank -= amt;
+  note(`체크카드 결제 ${won(amt)}`);
+  return `✅ 체크카드로 ${won(amt)}을 결제했어요. 통장에서 바로 빠졌어요.`;
+}
+
+function cardCredit(amt) {
+  if (s.cardBill + amt > CFG.cardLimit) return `❌ 신용카드 한도(${won(CFG.cardLimit)})를 넘었어요.`;
+  s.cardBill += amt;
+  note(`신용카드 결제 ${won(amt)} (다음 달 청구)`);
+  return `✅ 신용카드로 ${won(amt)}을 썼어요. 다음 달에 카드값으로 청구돼요.`;
+}
+
+function payCard() {
+  if (s.cardBill === 0) return '낼 카드값이 없어요.';
+  const pay = Math.min(s.bank, s.cardBill);
+  if (pay === 0) return '❌ 통장 잔액이 없어요!';
+  s.bank -= pay; s.cardBill -= pay;
+  note(`카드값 미리 갚기 ${won(pay)}`);
+  return `✅ 카드값 ${won(pay)}을 냈어요. 남은 카드값은 ${won(s.cardBill)}이에요.`;
+}
+
+function payBills() {
+  if (s.billDue === 0) return '낼 미납 공과금이 없어요.';
+  const pay = Math.min(s.bank, s.billDue);
+  if (pay === 0) return '❌ 통장 잔액이 없어요!';
+  s.bank -= pay; s.billDue -= pay;
+  note(`미납 공과금 납부 ${won(pay)}`);
+  return `✅ 미납 공과금 ${won(pay)}을 냈어요.`;
+}
+
+function coinSwap(kind) {
+  if (kind === 'bill') {
+    note('화폐교환 (만원권 1장 → 천원권 10장)');
+    return '✅ 만원권 1장을 천원권 10장으로 바꿨어요.\n🟡 금액은 똑같이 10,000원이에요. 지갑 돈의 양은 그대로예요.';
+  }
+  note('화폐교환 (백원 동전 10개 → 천원권 1장)');
+  return '✅ 백원 동전 10개를 천원권 1장으로 바꿨어요.\n금액은 똑같이 1,000원이에요.';
+}
+
+// ===== 한 달 지나기: 이자·용돈·공과금·환율이 한꺼번에 움직여요 =====
+function nextMonth() {
+  const prevRate = rate();
+  s.month++;
+  const ev = [];
+
+  s.bank += CFG.salary;
+  ev.push(`💵 용돈 ${won(CFG.salary)}이 통장에 들어왔어요.`);
+  note(`용돈 입금 +${won(CFG.salary)}`);
+
+  if (s.loan > 0) {
+    const i = Math.round(s.loan * CFG.loanRate);
+    s.loan += i;
+    ev.push(`🤝 대출 이자 ${won(i)}이 빚에 더해졌어요. 이제 빚은 ${won(s.loan)}이에요.`);
+    note(`대출 이자 +${won(i)} (복리)`);
+  }
+
+  s.savings = s.savings.filter(sv => {
+    if (s.month - sv.start < CFG.saveTerm) return true;
+    const i = Math.round(sv.amount * CFG.saveRate);
+    s.bank += sv.amount + i;
+    ev.push(`🎉 예금 만기! 원금 ${won(sv.amount)}과 이자 ${won(i)}을 받았어요.`);
+    note(`예금 만기 +${won(sv.amount + i)}`);
+    return false;
+  });
+
+  if (s.install && s.install.count >= CFG.installTerm) {
+    const i = Math.round(s.install.paid * CFG.installRate);
+    s.bank += s.install.paid + i;
+    ev.push(`🎉 적금 만기! 모은 돈 ${won(s.install.paid)}과 이자 ${won(i)}을 받았어요.`);
+    note(`적금 만기 +${won(s.install.paid + i)}`);
+    s.install = null;
+  }
+
+  if (s.cardBill > 0) {
+    const pay = Math.min(s.bank, s.cardBill);
+    s.bank -= pay; s.cardBill -= pay;
+    note(`신용카드값 결제 ${won(pay)}`);
+    ev.push(`💳 신용카드값 ${won(pay)}을 냈어요.`);
+    if (s.cardBill > 0) {
+      s.cardBill += CFG.lateFee;
+      note(`카드값 연체료 ${won(CFG.lateFee)}`);
+      ev.push(`⚠️ 카드값을 다 못 내서 연체료 ${won(CFG.lateFee)}이 붙었어요.`);
+    }
+  }
+
+  const bill = billTotal();
+  s.billDue += bill;
+  ev.push(`💡 자동이체로 공과금 ${won(bill)}이 나갈 차례예요.`);
+  const pay2 = Math.min(s.bank, s.billDue);
+  s.bank -= pay2; s.billDue -= pay2;
+  if (pay2 > 0) note(`공과금 자동이체 ${won(pay2)}`);
+  if (s.billDue > 0) {
+    s.billDue += CFG.lateFee;
+    note(`공과금 연체료 ${won(CFG.lateFee)}`);
+    ev.push(`⚠️ 잔액이 부족해 공과금이 밀려서 연체료 ${won(CFG.lateFee)}이 붙었어요.`);
+  }
+
+  const nr = rate();
+  if (nr !== prevRate) {
+    ev.push(`💱 환율이 ${won(prevRate)} → ${won(nr)}로 ${nr > prevRate ? '올랐어요. 달러 가치가 올랐어요.' : '내렸어요. 달러 가치가 내렸어요.'}`);
+  }
+
+  render();
+  current(`📅 ${s.month}개월차가 되었어요!\n` + ev.join('\n'));
+}
+
+// ===== 화면 만들기 =====
+function screen(extra, title, desc, buttons) {
+  const body = (extra ? extra + '\n\n' : '') + (title ? title + '\n' : '') + desc;
+  $('message').textContent = body;
+  const box = $('actions');
+  box.innerHTML = '';
+  buttons.forEach(b => {
+    const el = document.createElement('button');
+    el.className = 'action-btn' + (b.sec ? ' secondary' : '');
+    el.textContent = b.label;
+    el.disabled = !!b.off;
+    el.onclick = () => {
+      if (b.go) { open(b.go); return; }
+      const r = b.run ? b.run() : '';
+      render();
+      current(r || '');
+    };
+    box.appendChild(el);
+  });
+}
+
+function open(fn) { current = fn; fn(''); }
+
+function showHome(extra = '') {
+  screen(extra, '원하시는 거래를 선택해주세요',
+    '오른쪽 업무 메뉴에서 거래를 골라요.\n📅 "한 달 지나기"를 누르면 용돈·이자·공과금·환율이 바뀌어요.', []);
+}
+
+function showDeposit(extra = '') {
+  screen(extra, '💰 입금하기', `지갑에 있는 현금을 통장에 넣어요.\n(지갑 현금: ${won(s.wallet)})`,
+    [1000, 5000, 10000].map(a => ({ label: `+${won(a)}`, off: s.wallet < a, run: () => deposit(a) })).concat([back()]));
+}
+
+function showWithdraw(extra = '') {
+  screen(extra, '🏧 출금하기', `통장에 있는 돈을 꺼내 지갑에 넣어요.\n(통장 잔액: ${won(s.bank)})`,
+    [1000, 5000, 10000].map(a => ({ label: `-${won(a)}`, off: s.bank < a, run: () => withdraw(a) })).concat([back()]));
+}
+
+function showSaving(extra = '') {
+  const list = s.savings.length
+    ? s.savings.map(sv => `• ${won(sv.amount)} · ${sv.start + CFG.saveTerm}개월차 만기`).join('\n')
+    : '• 맡긴 돈이 없어요';
+  const btns = [5000, 10000].map(a => ({ label: `${won(a)} 맡기기`, off: s.bank < a, run: () => openSaving(a) }));
+  s.savings.forEach((sv, i) => btns.push({ label: `${won(sv.amount)} 중도해지`, sec: true, run: () => breakSaving(i) }));
+  btns.push(back());
+  screen(extra, '🏦 예금하기',
+    `은행에 돈을 한꺼번에 맡기고, ${CFG.saveTerm}개월 뒤 이자(${CFG.saveRate * 100}%)를 받아요.\n만기 전에 찾으면(중도해지) 이자를 받지 못해요.\n\n[내 예금]\n${list}`, btns);
+}
+
+function showInstall(extra = '') {
+  const inst = s.install;
+  const status = inst
+    ? `모은 돈 ${won(inst.paid)} · ${inst.count}/${CFG.installTerm}회 납입\n이번 달 납입: ${s.paidInstallMonth === s.month ? '완료 ✅' : '아직 ❌'}`
+    : '가입 전이에요';
+  const btns = [];
+  if (!inst) btns.push({ label: '적금 가입하기', run: joinInstall });
+  else btns.push({ label: `이번 달 ${won(CFG.installMonthly)} 넣기`, off: s.paidInstallMonth === s.month || inst.count >= CFG.installTerm, run: payInstall });
+  btns.push(back());
+  screen(extra, '📆 적금하기',
+    `매달 조금씩 ${CFG.installTerm}번 넣고, 만기에 이자(${CFG.installRate * 100}%)와 함께 받아요.\n\n[내 적금]\n${status}`, btns);
+}
+
+function showLoan(extra = '') {
+  const btns = [10000, 20000].map(a => ({ label: `${won(a)} 빌리기`, off: s.loan + a > CFG.loanLimit, run: () => borrow(a) }));
+  btns.push({ label: '10,000원 갚기', off: s.loan === 0, run: () => repay(10000) });
+  btns.push({ label: '전부 갚기', off: s.loan === 0, run: () => repay(Infinity) });
+  btns.push(back());
+  screen(extra, '🤝 대출하기',
+    `은행에서 돈을 빌려요. 한 달이 지날 때마다 빚의 ${CFG.loanRate * 100}%만큼 이자가 붙어요.\n이자에도 이자가 붙는 것을 '복리'라고 해요.\n\n[현재 빚] ${won(s.loan)} (한도 ${won(CFG.loanLimit)})`, btns);
+}
+
+function showSend(extra = '') {
+  screen(extra, '📩 송금하기',
+    '다른 사람에게 돈을 보내요.\n같은 은행 송금은 수수료가 없고, 다른 은행으로 보낼 때는 수수료가 있어요.', [
+      { label: '엄마에게 5,000원 (수수료 0원)', off: s.bank < 5000, run: () => send('엄마', 5000, 0) },
+      { label: '할머니에게 10,000원 (수수료 0원)', off: s.bank < 10000, run: () => send('할머니', 10000, 0) },
+      { label: '친구에게 3,000원 (다른 은행, 수수료 500원)', off: s.bank < 3500, run: () => send('친구', 3000, 500) },
+      back()
+    ]);
+}
+
+function showExchange(extra = '') {
+  const r = rate();
+  screen(extra, '🌍 환전하기',
+    `지금 환율: 1달러 = ${won(r)}\n환율은 달마다 바뀌어요. 달러 값이 오르면, 달러를 팔 때 원화를 더 받아요.\n\n[내 달러] $${s.usd.toFixed(2)} (≈ ${won(s.usd * r)})`, [
+      { label: '10,000원 → 달러', off: s.bank < 10000, run: () => toUsd(10000) },
+      { label: '20,000원 → 달러', off: s.bank < 20000, run: () => toUsd(20000) },
+      { label: '달러 전부 원화로', off: s.usd === 0, run: () => toKrw() },
+      back()
+    ]);
+}
+
+function showCard(extra = '') {
+  screen(extra, '💳 카드 결제',
+    `체크카드: 통장에서 바로 빠져요.\n신용카드: 한도(${won(CFG.cardLimit)}) 안에서 먼저 쓰고, 다음 달에 카드값으로 내요.\n\n[다음 달에 낼 카드값] ${won(s.cardBill)}`, [
+      { label: '체크카드 3,000원 (간식)', off: s.bank < 3000, run: () => cardCheck(3000) },
+      { label: '체크카드 5,000원 (문구)', off: s.bank < 5000, run: () => cardCheck(5000) },
+      { label: '신용카드 3,000원 (간식)', run: () => cardCredit(3000) },
+      { label: '신용카드 5,000원 (문구)', run: () => cardCredit(5000) },
+      { label: '카드값 미리 갚기', off: s.cardBill === 0, run: () => payCard() },
+      back()
+    ]);
+}
+
+function showBills(extra = '') {
+  const list = CFG.bills.map(([n, a]) => `• ${n}요금 ${won(a)}`).join('\n');
+  screen(extra, '💡 공과금',
+    `전기·수도·가스 요금은 매달 통장에서 자동으로 빠져요. 이것을 '자동이체'라고 해요.\n잔액이 모자라면 요금이 밀리고 연체료가 붙어요.\n\n[매달 자동이체]\n${list}\n합계 ${won(billTotal())}\n\n[미납 공과금] ${won(s.billDue)}`, [
+      { label: '미납 공과금 내기', off: s.billDue === 0, run: () => payBills() },
+      back()
+    ]);
+}
+
+function showCoin(extra = '') {
+  screen(extra, '🟡 화폐교환', '같은 금액이지만 모양을 바꿔요. 돈의 양은 그대로예요.', [
+    { label: '만원권 1장 → 천원권 10장', run: () => coinSwap('bill') },
+    { label: '백원 동전 10개 → 천원권 1장', run: () => coinSwap('coin') },
+    back()
+  ]);
+}
+
+// ===== 계좌 화면, 탭 =====
+function render() {
+  $('monthChip').textContent = `📅 ${s.month}개월차`;
+  $('rateChip').textContent = `💱 1달러 = ${won(rate())}`;
+  const sav = s.savings.reduce((a, b) => a + b.amount, 0);
+  const rows = [
+    ['👛 지갑(현금)', won(s.wallet), '손에 가지고 있는 돈', false],
+    ['💳 통장(입출금)', won(s.bank), '언제든 찾을 수 있는 돈', false],
+    ['🏦 예금', won(sav), s.savings.length ? `${s.savings.length}건 · 만기가 되면 이자가 붙어요` : '맡긴 돈 없음', false],
+    ['📆 적금', s.install ? won(s.install.paid) : '가입 안 함', s.install ? `${s.install.count}/${CFG.installTerm}회 납입` : '', false],
+    ['💵 달러', `$${s.usd.toFixed(2)}`, `≈ ${won(s.usd * rate())}`, false],
+    ['🤝 대출 빚', won(s.loan), '갚아야 할 돈 (이자 포함)', true],
+    ['💳 카드값', won(s.cardBill), '다음 달에 내야 할 돈', true],
+    ['🧾 미납 공과금', won(s.billDue), '잔액이 모자라 밀린 요금', true]
+  ];
+  $('accounts').innerHTML = rows.map(([n, v, note2, debt]) =>
+    `<div class="acc-row${debt ? ' debt' : ''}"><div class="acc-name">${n}</div><div class="acc-val">${v}</div><div class="acc-note">${note2}</div></div>`
+  ).join('');
+  $('netWorth').textContent = won(netWorth());
+  if (tab === 'log') drawLog();
+}
+
+function setTab(t) {
+  tab = t;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  if (t === 'log') drawLog();
+  else if (t === 'dict') drawDict();
+  else renderQuiz();
+}
+
+function drawLog() {
+  $('tabBody').innerHTML = s.log.length
+    ? s.log.map(e => `<div class="log-item"><span>${e.t}</span><span class="log-m">${e.m}개월차</span></div>`).join('')
+    : '<div class="log-item"><span>아직 거래 내역이 없어요</span></div>';
+}
+
+function drawDict() {
+  $('tabBody').innerHTML = DICT.map(([k, v]) => `<div class="term"><b>${k}</b> · ${v}</div>`).join('');
+}
+
+function renderQuiz() {
+  const body = $('tabBody');
+  if (quizIdx >= QUIZ.length) {
+    body.innerHTML = `<div class="quiz-q">🎉 끝! 점수: ${quizScore} / ${QUIZ.length}</div>
+      <button class="action-btn" onclick="quizIdx=0;quizScore=0;renderQuiz()">다시 풀기</button>`;
+    return;
+  }
+  const q = QUIZ[quizIdx];
+  body.innerHTML = `<div class="quiz-q">${quizIdx + 1}. ${q.q}</div>` +
+    q.o.map((t, i) => `<button class="quiz-opt" onclick="answerQuiz(${i})">${t}</button>`).join('') +
+    `<div id="qexp"></div>`;
+}
+
+function answerQuiz(i) {
+  const q = QUIZ[quizIdx];
+  const ok = i === q.a;
+  if (ok) quizScore++;
+  document.querySelectorAll('.quiz-opt').forEach((b, k) => {
+    b.disabled = true;
+    if (k === q.a) b.style.borderColor = '#2e9e5b';
+    if (k === i && !ok) b.style.borderColor = '#d9534f';
+  });
+  $('qexp').innerHTML = `<div class="quiz-exp">${ok ? '⭕ 맞았어요! ' : '❌ 아쉬워요. '}${q.e}</div>
+    <button class="action-btn" style="margin-top:10px" onclick="quizIdx++;renderQuiz()">${quizIdx + 1 < QUIZ.length ? '다음 문제' : '결과 보기'}</button>`;
+}
+
+function resetAll() {
+  if (!confirm('처음부터 다시 시작할까요? 지금까지의 거래가 모두 지워져요.')) return;
+  s = fresh();
+  quizIdx = 0; quizScore = 0;
+  open(showHome);
+  render();
+}
+
+// ===== 시작 =====
+render();
+open(showHome);
+setTab('log');
+</script>
+</body>
+</html>
