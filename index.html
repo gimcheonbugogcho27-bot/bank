@@ -1147,7 +1147,7 @@ function drawAssetTab() {
   const assets = s.wallet + s.bank + sav + inst + fx;
   const debts = s.loan + s.cardBill + s.billDue + s.billThis;
   const nw = netWorth();
-  const start = CFG.startWallet + CFG.startBank;
+  const start = CFG.startWallet + CFG.startBank - CFG.bills.reduce((a, b) => a + b[1], 0);  // 처음 순자산 (첫 달 공과금은 부채)
   const diff = nw - start;
   const pct = Math.round(diff / start * 100);
   const grade = diff >= start * 0.5 ? '🌟 아주 잘 관리했어요' : diff >= 0 ? '👍 조금 늘렸어요' : '⚠️ 시작보다 줄었어요';
