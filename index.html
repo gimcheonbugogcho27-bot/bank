@@ -136,7 +136,12 @@ const CFG = {
   cardLimit: 30000,           // 신용카드 한도
   lateFee: 1000,              // 연체료
   bills: [['전기', 8000], ['수도', 5000], ['가스', 12000]],   // 매달 자동이체 공과금
-  rates: [1000, 1050, 980, 1030, 1100, 1020]                  // 매달 바뀌는 환율 (1달러당 원)
+  // 매달 바뀌는 환율 (원화 기준). 달러=1달러당, 엔=100엔당, 위안=1위안당
+  rates: {
+    usd: [1370, 1300, 1340, 1385, 1355, 1320],
+    jpy: [900, 880, 910, 925, 895, 870],
+    cny: [190, 186, 192, 196, 189, 184]
+  }
 };
 
 const DICT = [
@@ -186,7 +191,7 @@ function fresh() {
     install: null,             // 적금 {paid, count}
     paidInstallMonth: 0,       // 적금을 마지막으로 넣은 달
     loan: 0,                   // 대출 빚 (이자 포함)
-    usd: 0,                    // 달러 보유액
+    fx: { usd: 0, jpy: 0, cny: 0 },  // 외화 보유액 (달러, 엔, 위안)
     cardBill: 0,               // 다음 달에 낼 신용카드값
     billDue: 0,                // 미납 공과금 (못 낸 요금)
     billThis: CFG.bills.reduce((a, b) => a + b[1], 0), // 이번 달 청구 요금 (아직 안 냄)
@@ -212,8 +217,15 @@ let pendingSend = null;   // 송금 확인 전 임시 정보
 // ===== 공통 도우미 =====
 const won = n => Math.round(n).toLocaleString('ko-KR') + '원';
 const r2 = x => Math.round(x * 100) / 100;
-const rateAt = m => CFG.rates[(m - 1) % CFG.rates.length];
-const rate = () => rateAt(s.month);
+const CUR = {
+  usd: { name: '달러', icon: '💵', per: 1,   dec: 2, fmt: v => '$' + v.toFixed(2),   label: '1달러' },
+  jpy: { name: '엔화', icon: '💴', per: 100, dec: 0, fmt: v => v.toLocaleString('ko-KR') + '엔', label: '100엔' },
+  cny: { name: '위안화', icon: '🇨🇳', per: 1, dec: 2, fmt: v => v.toFixed(2) + '위안', label: '1위안' }
+};
+const rateOf = (cur, m) => CFG.rates[cur][(m - 1) % CFG.rates[cur].length];
+const rateNow = cur => rateOf(cur, s.month);
+const fxValue = cur => Math.round(s.fx[cur] * rateNow(cur) / CUR[cur].per);
+const rateText = () => Object.keys(CUR).map(c => `${CUR[c].label} = ${won(rateNow(c))}`).join(' · ');
 const billTotal = () => CFG.bills.reduce((a, b) => a + b[1], 0);
 const back = () => ({ label: '처음으로', sec: true, go: showHome });
 
@@ -225,7 +237,7 @@ function note(text) {
 function netWorth() {
   const sav = s.savings.reduce((a, b) => a + b.amount, 0);
   const inst = s.install ? s.install.paid : 0;
-  const assets = s.wallet + s.bank + sav + inst + Math.round(s.usd * rate());
+  const assets = s.wallet + s.bank + sav + inst + fxValue('usd') + fxValue('jpy') + fxValue('cny');
   const debts = s.loan + s.cardBill + s.billDue + s.billThis;
   return assets - debts;
 }
@@ -316,24 +328,26 @@ function send(name, amt, fee) {
   return `✅ ${name}에게 ${won(amt)}을 보냈어요. 수수료 ${won(fee)}도 함께 냈어요.`;
 }
 
-function toUsd(krw) {
+function buyFx(cur, krw) {
   if (s.bank < krw) return '❌ 통장 잔액이 부족해요!';
-  const r = rate();
-  const got = r2(krw / r);
+  const r = rateNow(cur);
+  const per = CUR[cur].per;
+  const got = per === 100 ? Math.floor(krw * 100 / r) : r2(krw / r);
   s.bank -= krw;
-  s.usd = r2(s.usd + got);
-  note(`환전 ${won(krw)} → $${got.toFixed(2)} (환율 ${won(r)})`);
-  return `✅ ${won(krw)}을 $${got.toFixed(2)}로 바꿨어요. (지금 환율 1달러 = ${won(r)})`;
+  s.fx[cur] = per === 100 ? s.fx[cur] + got : r2(s.fx[cur] + got);
+  note(`환전 ${won(krw)} → ${CUR[cur].fmt(got)} (${CUR[cur].label} = ${won(r)})`);
+  return `✅ ${won(krw)}을 ${CUR[cur].fmt(got)}으로 바꿨어요. (지금 환율 ${CUR[cur].label} = ${won(r)})`;
 }
 
-function toKrw() {
-  if (s.usd === 0) return '❌ 바꿀 달러가 없어요.';
-  const r = rate();
-  const usd = s.usd;
-  const krw = Math.floor(usd * r);
-  s.usd = 0; s.bank += krw;
-  note(`환전 $${usd.toFixed(2)} → ${won(krw)} (환율 ${won(r)})`);
-  return `✅ $${usd.toFixed(2)}를 ${won(krw)}으로 바꿨어요.`;
+function sellFx(cur) {
+  const amt = s.fx[cur];
+  if (amt === 0) return `❌ 바꿀 ${CUR[cur].name}이 없어요.`;
+  const r = rateNow(cur);
+  const per = CUR[cur].per;
+  const krw = per === 100 ? Math.floor(amt * r / 100) : Math.floor(amt * r);
+  s.fx[cur] = 0; s.bank += krw;
+  note(`환전 ${CUR[cur].fmt(amt)} → ${won(krw)} (${CUR[cur].label} = ${won(r)})`);
+  return `✅ ${CUR[cur].fmt(amt)}을 ${won(krw)}으로 바꿨어요.`;
 }
 
 function cardCheck(amt) {
@@ -392,7 +406,7 @@ function coinSwap(kind) {
 
 // ===== 한 달 지나기: 이자·용돈·공과금·환율이 한꺼번에 움직여요 =====
 function nextMonth() {
-  const prevRate = rate();
+  const prevRates = Object.fromEntries(Object.keys(CUR).map(c => [c, rateNow(c)]));
   s.month++;
   const ev = [];
 
@@ -459,10 +473,10 @@ function nextMonth() {
     ? `🧾 이번 달 공과금 ${won(s.billThis)}이 청구됐어요. 자동이체라서 다음 달에 자동으로 나가요.`
     : `🧾 이번 달 공과금 ${won(s.billThis)}이 청구됐어요. 🏦 공과금 메뉴에서 직접 내 주세요!`);
 
-  const nr = rate();
-  if (nr !== prevRate) {
-    ev.push(`💱 환율이 ${won(prevRate)} → ${won(nr)}로 ${nr > prevRate ? '올랐어요. 달러 가치가 올랐어요.' : '내렸어요. 달러 가치가 내렸어요.'}`);
-  }
+  Object.keys(CUR).forEach(c => {
+    const pr = prevRates[c], nr = rateNow(c);
+    if (nr !== pr) ev.push(`💱 ${CUR[c].name} 환율이 ${won(pr)} → ${won(nr)}로 ${nr > pr ? '올랐어요' : '내렸어요'} (${CUR[c].label} 기준).`);
+  });
 
   render();
   current(`📅 ${s.month}개월차가 되었어요!\n` + ev.join('\n'));
@@ -613,14 +627,37 @@ function cancelSend() {
 }
 
 function showExchange(extra = '') {
-  const r = rate();
+  const holdings = Object.keys(CUR).map(c => `${CUR[c].icon} ${CUR[c].name}: ${CUR[c].fmt(s.fx[c])} (≈ ${won(fxValue(c))})`).join('\n');
+  const btns = [];
+  Object.keys(CUR).forEach(c => {
+    btns.push({ label: `10,000원 → ${CUR[c].name}`, off: s.bank < 10000, run: () => buyFx(c, 10000) });
+    btns.push({ label: `20,000원 → ${CUR[c].name}`, off: s.bank < 20000, run: () => buyFx(c, 20000) });
+  });
+  Object.keys(CUR).forEach(c => btns.push({ label: `${CUR[c].name} 전부 원화로`, off: s.fx[c] === 0, run: () => sellFx(c) }));
+  btns.push(back());
   drawScreen(extra, '🌍 환전하기',
-    `지금 환율: 1달러 = ${won(r)}\n환율은 달마다 바뀌어요. 달러 값이 오르면, 달러를 팔 때 원화를 더 받아요.\n\n[내 달러] $${s.usd.toFixed(2)} (≈ ${won(s.usd * r)})`, [
-      { label: '10,000원 → 달러', off: s.bank < 10000, run: () => toUsd(10000) },
-      { label: '20,000원 → 달러', off: s.bank < 20000, run: () => toUsd(20000) },
-      { label: '달러 전부 원화로', off: s.usd === 0, run: () => toKrw() },
-      back()
-    ]);
+    `지금 환율: ${rateText()}\n환율은 달마다 바뀌어요. 외국 돈 값이 오르면, 팔 때 원화를 더 받아요.\n\n[내 외화]\n${holdings}`, btns);
+  $('ledger').innerHTML = `
+    <div class="send-form">
+      <label>바꿀 돈 (원, 100원 단위)<input id="fxAmt" type="number" min="100" step="100" placeholder="예: 3700"></label>
+      <label>바꿀 외화
+        <select id="fxCur">
+          <option value="usd">달러</option>
+          <option value="jpy">엔화</option>
+          <option value="cny">위안화</option>
+        </select>
+      </label>
+      <button class="action-btn" onclick="buyFromForm()">환전하기</button>
+    </div>`;
+}
+
+function buyFromForm() {
+  const amt = Number($('fxAmt').value);
+  const cur = $('fxCur').value;
+  if (!amt || amt < 100 || amt % 100 !== 0) return setMessageText('❌ 바꿀 돈은 100원 단위로 입력해 주세요.');
+  const r = buyFx(cur, amt);
+  render();
+  current(r);
 }
 
 function showCard(extra = '') {
@@ -662,21 +699,28 @@ function saveState() {
 function loadState() {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
-    if (raw) s = Object.assign(fresh(), JSON.parse(raw));
+    if (raw) {
+      const o = JSON.parse(raw);
+      s = Object.assign(fresh(), o);
+      if (o.usd !== undefined) s.fx.usd = o.usd;   // 예전 저장 형식 (달러만 있던 시절) 옮기기
+      delete s.usd;
+    }
   } catch (e) { s = fresh(); }
 }
 
 function render() {
   saveState();
   $('monthChip').textContent = `📅 ${s.month}개월차`;
-  $('rateChip').textContent = `💱 1달러 = ${won(rate())}`;
+  $('rateChip').textContent = `💱 ${rateText()}`;
   const sav = s.savings.reduce((a, b) => a + b.amount, 0);
   const rows = [
     ['👛 지갑(현금)', won(s.wallet), '손에 가지고 있는 돈', false],
     ['💳 통장(입출금)', won(s.bank), '언제든 찾을 수 있는 돈', false],
     ['🏦 예금', won(sav), s.savings.length ? `${s.savings.length}건 · 만기가 되면 이자가 붙어요` : '맡긴 돈 없음', false],
     ['📆 적금', s.install ? won(s.install.paid) : '가입 안 함', s.install ? `${s.install.count}/${CFG.installTerm}회 납입` : '', false],
-    ['💵 달러', `$${s.usd.toFixed(2)}`, `≈ ${won(s.usd * rate())}`, false],
+    ['💵 달러', CUR.usd.fmt(s.fx.usd), `≈ ${won(fxValue('usd'))}`, false],
+    ['💴 엔화', CUR.jpy.fmt(s.fx.jpy), `≈ ${won(fxValue('jpy'))}`, false],
+    ['🇨🇳 위안화', CUR.cny.fmt(s.fx.cny), `≈ ${won(fxValue('cny'))}`, false],
     ['🤝 대출 빚', won(s.loan), '갚아야 할 돈 (이자 포함)', true],
     ['💳 카드값', won(s.cardBill), '다음 달에 내야 할 돈', true],
     ['🧾 이번 달 공과금', won(s.billThis), s.autopay ? '자동이체 신청함' : '아직 안 낸 요금 (직접 내기 필요)', true],
