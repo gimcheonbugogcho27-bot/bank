@@ -179,7 +179,9 @@ function fresh() {
     loan: 0,                   // 대출 빚 (이자 포함)
     usd: 0,                    // 달러 보유액
     cardBill: 0,               // 다음 달에 낼 신용카드값
-    billDue: 0,                // 미납 공과금
+    billDue: 0,                // 미납 공과금 (못 낸 요금)
+    billThis: CFG.bills.reduce((a, b) => a + b[1], 0), // 이번 달 청구 요금 (아직 안 냄)
+    autopay: false,            // 공과금 자동이체 신청 여부
     log: []
   };
 }
@@ -207,7 +209,7 @@ function netWorth() {
   const sav = s.savings.reduce((a, b) => a + b.amount, 0);
   const inst = s.install ? s.install.paid : 0;
   const assets = s.wallet + s.bank + sav + inst + Math.round(s.usd * rate());
-  const debts = s.loan + s.cardBill + s.billDue;
+  const debts = s.loan + s.cardBill + s.billDue + s.billThis;
   return assets - debts;
 }
 
@@ -341,12 +343,25 @@ function payCard() {
 }
 
 function payBills() {
-  if (s.billDue === 0) return '낼 미납 공과금이 없어요.';
-  const pay = Math.min(s.bank, s.billDue);
+  const total = s.billDue + s.billThis;
+  if (total === 0) return '낼 공과금이 없어요.';
+  const pay = Math.min(s.bank, total);
   if (pay === 0) return '❌ 통장 잔액이 없어요!';
-  s.bank -= pay; s.billDue -= pay;
-  note(`미납 공과금 납부 ${won(pay)}`);
-  return `✅ 미납 공과금 ${won(pay)}을 냈어요.`;
+  s.bank -= pay;
+  const fromDue = Math.min(pay, s.billDue);
+  s.billDue -= fromDue;
+  s.billThis -= pay - fromDue;
+  note(`공과금 납부 ${won(pay)}`);
+  const left = s.billDue + s.billThis;
+  return `✅ 공과금 ${won(pay)}을 냈어요.` + (left > 0 ? `\n아직 ${won(left)}이 남았어요.` : '');
+}
+
+function toggleAutopay() {
+  s.autopay = !s.autopay;
+  note(s.autopay ? '공과금 자동이체 신청' : '공과금 자동이체 해지');
+  return s.autopay
+    ? '✅ 자동이체를 신청했어요. 이제 "한 달 지나기"를 하면 통장에서 자동으로 빠져요.'
+    : '자동이체를 해지했어요. 이제 직접 내야 해요.';
 }
 
 function coinSwap(kind) {
@@ -401,17 +416,31 @@ function nextMonth() {
     }
   }
 
-  const bill = billTotal();
-  s.billDue += bill;
-  ev.push(`💡 자동이체로 공과금 ${won(bill)}이 나갈 차례예요.`);
-  const pay2 = Math.min(s.bank, s.billDue);
-  s.bank -= pay2; s.billDue -= pay2;
-  if (pay2 > 0) note(`공과금 자동이체 ${won(pay2)}`);
+  if (s.autopay) {
+    const pay2 = Math.min(s.bank, s.billDue + s.billThis);
+    if (pay2 > 0) {
+      s.bank -= pay2;
+      const fromDue = Math.min(pay2, s.billDue);
+      s.billDue -= fromDue;
+      s.billThis -= pay2 - fromDue;
+      note(`공과금 자동이체 ${won(pay2)}`);
+      ev.push(`💡 자동이체로 공과금 ${won(pay2)}이 나갔어요.`);
+    }
+  }
+  if (s.billThis > 0) {
+    s.billDue += s.billThis;
+    ev.push(`⚠️ 지난달 공과금 ${won(s.billThis)}을 내지 않아서 미납 공과금이 됐어요.`);
+    s.billThis = 0;
+  }
   if (s.billDue > 0) {
     s.billDue += CFG.lateFee;
     note(`공과금 연체료 ${won(CFG.lateFee)}`);
-    ev.push(`⚠️ 잔액이 부족해 공과금이 밀려서 연체료 ${won(CFG.lateFee)}이 붙었어요.`);
+    ev.push(`⚠️ 미납 공과금이 남아 연체료 ${won(CFG.lateFee)}이 붙었어요.`);
   }
+  s.billThis = billTotal();
+  ev.push(s.autopay
+    ? `🧾 이번 달 공과금 ${won(s.billThis)}이 청구됐어요. 자동이체라서 다음 달에 자동으로 나가요.`
+    : `🧾 이번 달 공과금 ${won(s.billThis)}이 청구됐어요. 🏦 공과금 메뉴에서 직접 내 주세요!`);
 
   const nr = rate();
   if (nr !== prevRate) {
@@ -447,7 +476,7 @@ function openScreen(fn) { current = fn; fn(''); }
 
 function showHome(extra = '') {
   drawScreen(extra, '원하시는 거래를 선택해주세요',
-    '오른쪽 업무 메뉴에서 거래를 골라요.\n📅 "한 달 지나기"를 누르면 용돈·이자·공과금·환율이 바뀌어요.', []);
+    '오른쪽 업무 메뉴에서 거래를 골라요.\n📅 "한 달 지나기"를 누르면 용돈·이자·공과금·환율이 바뀌어요.\n\n⚠️ 공과금 주의: 공과금은 매달 청구돼요. 직접 내기를 하지 않고 한 달 지나면 미납 공과금이 생기고 연체료가 붙어요.\n💡 자동이체를 신청하면 한 달 지날 때 통장에서 자동으로 빠져요.', []);
 }
 
 function showDeposit(extra = '') {
@@ -534,8 +563,9 @@ function showCard(extra = '') {
 function showBills(extra = '') {
   const list = CFG.bills.map(([n, a]) => `• ${n}요금 ${won(a)}`).join('\n');
   drawScreen(extra, '💡 공과금',
-    `전기·수도·가스 요금은 매달 통장에서 자동으로 빠져요. 이것을 '자동이체'라고 해요.\n잔액이 모자라면 요금이 밀리고 연체료가 붙어요.\n\n[매달 자동이체]\n${list}\n합계 ${won(billTotal())}\n\n[미납 공과금] ${won(s.billDue)}`, [
-      { label: '미납 공과금 내기', off: s.billDue === 0, run: () => payBills() },
+    `전기·수도·가스 요금은 매달 청구돼요.\n• 직접 내기: 이 화면에서 직접 내야 해요. 안 내고 한 달이 지나면 미납이 되고 연체료가 붙어요.\n• 자동이체: 신청하면 한 달 지날 때 통장에서 자동으로 빠져요.\n\n[이번 달 요금] ${won(s.billThis)} (아직 안 냄)\n[미납 공과금] ${won(s.billDue)}\n[자동이체] ${s.autopay ? '신청함 ✅' : '신청 안 함'}\n\n[매달 요금 구성]\n${list}`, [
+      { label: '공과금 직접 내기', off: s.billDue + s.billThis === 0, run: () => payBills() },
+      { label: s.autopay ? '자동이체 해지' : '자동이체 신청', sec: s.autopay, run: () => toggleAutopay() },
       back()
     ]);
 }
@@ -574,7 +604,8 @@ function render() {
     ['💵 달러', `$${s.usd.toFixed(2)}`, `≈ ${won(s.usd * rate())}`, false],
     ['🤝 대출 빚', won(s.loan), '갚아야 할 돈 (이자 포함)', true],
     ['💳 카드값', won(s.cardBill), '다음 달에 내야 할 돈', true],
-    ['🧾 미납 공과금', won(s.billDue), '잔액이 모자라 밀린 요금', true]
+    ['🧾 이번 달 공과금', won(s.billThis), s.autopay ? '자동이체 신청함' : '아직 안 낸 요금 (직접 내기 필요)', true],
+    ['⚠️ 미납 공과금', won(s.billDue), '못 내서 밀린 요금 (연체료 포함)', true]
   ];
   $('accounts').innerHTML = rows.map(([n, v, note2, debt]) =>
     `<div class="acc-row${debt ? ' debt' : ''}"><div class="acc-name">${n}</div><div class="acc-val">${v}</div><div class="acc-note">${note2}</div></div>`
