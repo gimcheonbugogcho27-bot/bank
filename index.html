@@ -106,6 +106,7 @@
         <button class="menu-btn" onclick="openScreen(showShop)"><span class="ic">🛒</span>쇼핑<small>물건 사고 결제</small></button>
         <button class="menu-btn" onclick="openScreen(showBills)"><span class="ic">💡</span>공과금<small>자동이체</small></button>
         <button class="menu-btn" onclick="openScreen(showTax)"><span class="ic">🧾</span>연말정산<small>공제 받고 환급</small></button>
+        <button class="menu-btn" onclick="openScreen(showHospital)"><span class="ic">🏥</span>병원·보험<small>의료비 · 보험료</small></button>
         <button class="menu-btn" onclick="openScreen(showCoin)"><span class="ic">🟡</span>화폐교환<small>지폐 ↔ 동전</small></button>
       </div>
     </section>
@@ -139,6 +140,13 @@ const CFG = {
   cardLimit: 30000,           // 신용카드 한도
   lateFee: 1000,              // 연체료
   taxRate: 0.2,               // 연말정산 환급률 (교육용 가상 값)
+  insPremium: 5000,           // 보장성 보험료 (매달 내기)
+  insLimit: 100000,           // 보험료 공제 한도 (교육용)
+  medicalItems: [             // 병원·약국 항목
+    { name: '감기 진료', icon: '🩺', price: 8000 },
+    { name: '치과 진료', icon: '🦷', price: 30000 },
+    { name: '약국 약값', icon: '💊', price: 5000 }
+  ],
   installInterest: { 3: 0, 6: 0.06 },   // 할부 개월수별 이자율 (3개월 무이자, 6개월 할부 이자 6%)
   bills: [['전기', 8000], ['수도', 5000], ['가스', 12000]],   // 매달 자동이체 공과금
   // 매달 바뀌는 환율 (원화 기준). 달러=1달러당, 엔=100엔당, 위안=1위안당
@@ -177,7 +185,9 @@ const DICT = [
   ['무이자 할부', '이자 없이 여러 달에 나눠 내는 것이에요. 물건값만 내면 돼요.'],
   ['할부 이자', '나눠 내는 대가로 더 내는 돈이에요. 6개월 할부는 이자가 붙어서 물건값보다 더 많이 내요.'],
   ['연말정산', '한 해 동안 쓴 돈과 번 돈을 정리해서, 공제를 받고 낸 세금을 돌려받는 일이에요.'],
-  ['최저사용금액', '총급여의 25%예요. 이 금액을 넘게 써야 카드 공제를 받을 수 있어요.']
+  ['최저사용금액', '총급여의 25%예요. 이 금액을 넘게 써야 카드 공제를 받을 수 있어요.'],
+  ['의료비 공제', '총급여의 3%를 넘긴 병원비·약값의 15%를 연말정산에서 돌려받는 공제예요.'],
+  ['보장성 보험료', '질병이나 사고에 대비하는 보험료예요. 낸 금액의 12%를 공제받을 수 있어요(한도 있음).']
 ];
 
 const QUIZ = [
@@ -196,7 +206,9 @@ const QUIZ = [
   { q: '현금으로 15,000원짜리 물건을 샀어요. 연말정산 때 공제받으려면 어떤 영수증을 받아야 할까요?', o: ['소득공제용 현금영수증', '지출증빙용 현금영수증', '발급 안 함', '영수증 없이 보관'], a: 0,
     e: '개인이 쓴 현금은 소득공제용 현금영수증으로 받아야 연말정산 때 공제를 받을 수 있어요. 지출증빙용은 사업자용이에요.' },
   { q: '연말정산에서 카드 공제를 받으려면 어떻게 해야 할까요?', o: ['아무것도 쓰지 않아도 공제를 받는다', '총급여의 25%를 넘게 쓴 금액부터 공제받는다', '신용카드만 쓰면 된다', '현금만 쓰면 된다'], a: 1,
-    e: '총급여의 25%(최저사용금액)를 넘게 쓴 금액부터 공제가 돼요. 그래서 적게 쓰면 공제를 받지 못할 수도 있어요.' }
+    e: '총급여의 25%(최저사용금액)를 넘게 쓴 금액부터 공제가 돼요. 그래서 적게 쓰면 공제를 받지 못할 수도 있어요.' },
+  { q: '연말정산에서 보장성 보험료는 낸 금액의 몇 %를 공제받을까요?', o: ['3%', '12%', '25%', '50%'], a: 1,
+    e: '보장성 보험료는 낸 금액의 12%를 공제받을 수 있어요. 한도도 있어요.' }
 ];
 
 // ===== 상태 =====
@@ -210,11 +222,12 @@ function fresh() {
     fx: { usd: 0, jpy: 0, cny: 0 },  // 외화 보유액 (달러, 엔, 위안)
     cardBill: 0,               // 다음 달에 낼 신용카드값
     cardItems: [],             // 이번 달 신용카드 사용 내역
-    yr: { income: 0, credit: 0, debit: 0 },   // 올해 누적: 총급여, 신용카드 사용액, 체크카드·소득공제용 현금영수증 사용액
+    yr: { income: 0, credit: 0, debit: 0, medical: 0, insurance: 0 },   // 올해 누적: 신용·체크(소득공제용) 사용액, 의료비, 보험료
     prevYr: null,              // 지난해 기록 (연말정산 대상)
     settleReady: false,        // 지난해 연말정산을 아직 안 했는지
     lastSettle: '',            // 마지막 정산 결과 문장
     plans: [],                 // 할부 진행 중 {name, monthly, left}
+    paidInsMonth: 0,           // 보험료를 마지막으로 낸 달
     billDue: 0,                // 미납 공과금 (못 낸 요금)
     billThis: CFG.bills.reduce((a, b) => a + b[1], 0), // 이번 달 청구 요금 (아직 안 냄)
     autopay: false,            // 공과금 자동이체 신청 여부
@@ -488,7 +501,7 @@ function nextMonth() {
       ev.push('⚠️ 지난해 연말정산을 하지 않아서 환급을 받지 못했어요.');
     }
     s.prevYr = s.yr;
-    s.yr = { income: 0, credit: 0, debit: 0 };
+    s.yr = { income: 0, credit: 0, debit: 0, medical: 0, insurance: 0 };
     s.settleReady = true;
     s.lastSettle = '';
     ev.push('📆 새해가 됐어요! 지난해 연말정산을 🧾 연말정산 메뉴에서 할 수 있어요.');
@@ -796,9 +809,17 @@ function settleCalc(y) {
   const excess = Math.max(0, total - minUse);    // 25%를 넘게 쓴 금액만 공제 대상
   const debitPart = Math.min(excess, y.debit);   // 체크카드·현금영수증이 먼저 (공제율 높음)
   const creditPart = excess - debitPart;         // 나머지는 신용카드
-  const deduction = Math.round(debitPart * 0.3 + creditPart * 0.15);
+  const cardDeduct = Math.round(debitPart * 0.3 + creditPart * 0.15);
+  const med = y.medical || 0;
+  const medMin = Math.round(salary * 0.03);       // 의료비: 총급여의 3%를 넘긴 금액만
+  const medExcess = Math.max(0, med - medMin);
+  const medDeduct = Math.round(medExcess * 0.15);
+  const ins = y.insurance || 0;
+  const insDeduct = Math.round(Math.min(ins, CFG.insLimit) * 0.12);   // 보험료: 낸 돈의 12% (한도 있음)
+  const deduction = cardDeduct + medDeduct + insDeduct;
   const refund = Math.round(deduction * CFG.taxRate);
-  return { salary, minUse, total, excess, debitPart, creditPart, deduction, refund, credit: y.credit, debit: y.debit };
+  return { salary, minUse, total, excess, debitPart, creditPart, cardDeduct, deduction, refund, credit: y.credit, debit: y.debit,
+    med, medMin, medExcess, medDeduct, ins, insDeduct };
 }
 
 function settleNow() {
@@ -817,7 +838,7 @@ function showTax(extra = '') {
       '아직 연말이 아니에요.\n12개월이 지나 13개월차가 되면 1년 동안의 사용 내역으로 연말정산을 할 수 있어요.', [back()]);
   }
   const c = settleCalc(s.prevYr);
-  const info = `[정산 대상 기간] 1년 (지난해 기록)\n• 총급여(1년 용돈 합계): ${won(c.salary)}\n• 최저사용금액 (총급여의 25%): ${won(c.minUse)}\n  → 이 금액을 넘게 써야 공제를 받아요.\n• 신용카드 사용액: ${won(c.credit)} (공제율 15%)\n• 체크카드·소득공제용 현금영수증: ${won(c.debit)} (공제율 30%)\n• 25%를 넘긴 금액: ${won(c.excess)}\n  → 체크카드·현금영수증 금액부터 채워서 계산해요.\n• 공제액: ${won(c.deduction)}\n• 환급액: 공제액 × ${CFG.taxRate * 100}% (교육용 가상 환급률) = ${won(c.refund)}`;
+  const info = `[정산 대상 기간] 1년 (지난해 기록)\n• 총급여(1년 용돈 합계): ${won(c.salary)}\n• 최저사용금액 (총급여의 25%): ${won(c.minUse)}\n  → 이 금액을 넘게 써야 공제를 받아요.\n• 신용카드 사용액: ${won(c.credit)} (공제율 15%)\n• 체크카드·소득공제용 현금영수증: ${won(c.debit)} (공제율 30%)\n• 25%를 넘긴 금액: ${won(c.excess)}\n  → 체크카드·현금영수증 금액부터 채워서 계산해요.\n• 의료비 ${won(c.med)} (총급여 3%=${won(c.medMin)} 초과분 ${won(c.medExcess)}의 15%) → 공제 ${won(c.medDeduct)}\n• 보장성 보험료 ${won(c.ins)} (한도 ${won(CFG.insLimit)}, 12%) → 공제 ${won(c.insDeduct)}\n• 카드 공제: ${won(c.cardDeduct)}\n• 공제액 합계: ${won(c.deduction)}\n• 환급액: 공제액 × ${CFG.taxRate * 100}% (교육용 가상 환급률) = ${won(c.refund)}`;
   if (s.settleReady) {
     drawScreen(extra, '🧾 연말정산 신청', info + '\n\n아래 버튼을 눌러 환급금을 받아요. 1년이 지나면 못 받으니 잊지 마세요!', [
       { label: `환급 ${won(c.refund)} 받기`, run: () => settleNow() },
@@ -826,6 +847,40 @@ function showTax(extra = '') {
   } else {
     drawScreen(extra, '🧾 연말정산 결과', (s.lastSettle ? s.lastSettle + '\n\n' : '') + '이미 정산을 마쳤어요.\n' + info, [back()]);
   }
+}
+
+function payMedCheck(item) {
+  if (s.bank < item.price) return '❌ 통장 잔액이 부족해요!';
+  s.bank -= item.price; s.yr.medical += item.price;
+  note(`병원·약국 ${item.name} ${won(item.price)} (체크카드)`);
+  return `✅ ${item.name} ${won(item.price)}을 체크카드로 냈어요. 의료비로 연말정산 때 공제받을 수 있어요.`;
+}
+
+function payMedCash(item) {
+  if (s.wallet < item.price) return '❌ 지갑 현금이 부족해요!';
+  s.wallet -= item.price; s.yr.medical += item.price;
+  note(`병원·약국 ${item.name} ${won(item.price)} (현금)`);
+  return `✅ ${item.name} ${won(item.price)}을 현금으로 냈어요. 의료비 영수증을 챙기면 공제받을 수 있어요.`;
+}
+
+function payInsurance() {
+  if (s.paidInsMonth === s.month) return '이번 달 보험료는 이미 냈어요.';
+  if (s.bank < CFG.insPremium) return '❌ 통장 잔액이 부족해요!';
+  s.bank -= CFG.insPremium; s.yr.insurance += CFG.insPremium; s.paidInsMonth = s.month;
+  note(`보장성 보험료 ${won(CFG.insPremium)}`);
+  return `✅ 보장성 보험료 ${won(CFG.insPremium)}을 냈어요. 1년 동안 낸 보험료의 12%를 공제받을 수 있어요.`;
+}
+
+function showHospital(extra = '') {
+  const btns = [];
+  CFG.medicalItems.forEach(it => {
+    btns.push({ label: `${it.icon} ${it.name} ${won(it.price)} · 체크카드`, off: s.bank < it.price, run: () => payMedCheck(it) });
+    btns.push({ label: `${it.icon} ${it.name} · 현금`, off: s.wallet < it.price, run: () => payMedCash(it) });
+  });
+  btns.push({ label: `🛡️ 보험료 ${won(CFG.insPremium)} 내기`, off: s.paidInsMonth === s.month || s.bank < CFG.insPremium, run: () => payInsurance() });
+  btns.push(back());
+  drawScreen(extra, '🏥 병원·보험',
+    `병원비와 약값, 보험료도 연말정산에서 공제받을 수 있어요.\n• 의료비: 총급여의 3%를 넘긴 금액의 15%를 공제받아요.\n• 보장성 보험료: 낸 금액의 12%를 공제받아요. (한도 ${won(CFG.insLimit)})\n• 현금이나 체크카드로 낸 의료비는 영수증을 챙기세요.\n\n[올해 의료비 누적] ${won(s.yr.medical)}\n[올해 보험료 누적] ${won(s.yr.insurance)}\n[이번 달 보험료] ${s.paidInsMonth === s.month ? '냈어요 ✅' : '아직 안 냈어요'}`, btns);
 }
 
 function showBills(extra = '') {
