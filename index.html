@@ -502,7 +502,7 @@ function showSaving(extra = '') {
   });
   btns.push(back());
   drawScreen(extra, '🏦 예금하기',
-    `은행에 돈을 한꺼번에 맡기고, ${CFG.saveTerm}개월 뒤 이자(${CFG.saveRate * 100}%)를 받아요.\n만기 전에 찾으면(중도해지) 이자를 받지 못해요.\n📅 달이 지나면 만기가 돼요. 만기가 되면 "만기 받기" 버튼이 나와요.\n\n[내 예금]\n${list}`, btns);
+    `은행에 돈을 한꺼번에 맡기고, ${CFG.saveTerm}개월 뒤 이자(${CFG.saveRate * 100}%)를 받아요.\n만기 전에 찾으면(중도해지) 이자를 받지 못해요.\n📅 달이 지나면 만기가 돼요. "만기 받기"를 누르면 원금과 이자가 통장으로 들어와요.\n\n[내 예금]\n${list}`, btns);
 }
 
 function showInstall(extra = '') {
