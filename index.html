@@ -60,6 +60,7 @@
   table.ledger th { background: #667eea; color: #fff; }
   .send-form { margin-top: 12px; background: #fff; border-radius: 10px; padding: 12px; }
   .send-form label { display: block; font-size: 14px; margin-bottom: 8px; }
+  .send-form select { display: block; width: 100%; margin-top: 4px; padding: 8px; font-size: 15px; border: 2px solid #dfe3f5; border-radius: 8px; background: #fff; }
   .send-form input { display: block; width: 100%; margin-top: 4px; padding: 8px; font-size: 15px; border: 2px solid #dfe3f5; border-radius: 8px; }
   @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } .message { min-height: 120px; } }
 </style>
@@ -555,6 +556,15 @@ function showSend(extra = '') {
     <div class="ledger-title">📒 계좌번호표 (가상)</div>
     <table class="ledger"><tr><th>관계</th><th>이름</th><th>은행</th><th>계좌번호</th><th>수수료</th></tr>${rows}</table>
     <div class="send-form">
+      <label>받는 은행
+        <select id="sendBank">
+          <option value="">은행을 선택하세요</option>
+          <option>경북교육은행</option>
+          <option>충북교육은행</option>
+          <option>부산교육은행</option>
+          <option>경기교육은행</option>
+        </select>
+      </label>
       <label>받는 계좌번호<input id="sendAcc" placeholder="예: 110-1234-0001"></label>
       <label>보낼 금액 (100원 단위)<input id="sendAmt" type="number" min="100" step="100" placeholder="예: 5000"></label>
       <button class="action-btn" onclick="prepareSend()">다음</button>
@@ -576,11 +586,14 @@ function showSend(extra = '') {
 function setMessageText(t) { $('message').textContent = t; }
 
 function prepareSend() {
+  const bank = $('sendBank').value;
   const acc = $('sendAcc').value.replace(/[\s-]/g, '');
   const amt = Number($('sendAmt').value);
+  if (!bank) return setMessageText('❌ 받는 은행을 먼저 선택해 주세요.');
   if (!acc) return setMessageText('❌ 받는 계좌번호를 입력해 주세요.');
   const r = RECIPIENTS.find(x => x.acc.replace(/-/g, '') === acc);
   if (!r) return setMessageText('❌ 계좌번호표에 없는 계좌번호예요. 번호를 다시 확인해 보세요.');
+  if (r.bank !== bank) return setMessageText(`❌ 이 계좌번호는 ${r.bank}의 계좌예요. 은행을 다시 선택해 주세요.`);
   if (!amt || amt < 100 || amt % 100 !== 0) return setMessageText('❌ 보낼 금액은 100원 단위로 입력해 주세요.');
   if (s.bank < amt + r.fee) return setMessageText(`❌ 통장 잔액이 부족해요! (송금 ${won(amt)} + 수수료 ${won(r.fee)})`);
   pendingSend = { ...r, amt };
