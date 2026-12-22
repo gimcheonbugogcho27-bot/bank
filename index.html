@@ -60,6 +60,23 @@
   .tab-btn.alert { animation: blink 1.2s infinite; }
   @keyframes blink { 50% { box-shadow: 0 0 0 4px #ffb74d; } }
   main[hidden], #endScreen[hidden] { display: none; }
+  .mission { margin-bottom: 14px; }
+  .ms-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; }
+  .ms-head h2 { margin: 0; }
+  .dots { display: flex; flex-wrap: wrap; gap: 5px; margin: 10px 0; }
+  .dot { width: 26px; height: 26px; border-radius: 50%; background: #e8eaf6; color: #555; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+  .dot.now { background: #667eea; color: #fff; }
+  .dot.clear { background: #ffc107; color: #fff; }
+  .dot.miss { background: #ffd9cc; color: #b34700; }
+  .ms-list { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px; }
+  .ms-list li { display: flex; align-items: center; gap: 8px; background: #f5f6ff; border-radius: 10px; padding: 8px 10px; }
+  .ms-list li.ok { background: #eaf7ea; }
+  .ms-list li div { flex: 1; font-size: 14px; }
+  .ms-list small { display: block; color: #666; font-size: 12px; }
+  .go-btn { border: none; background: #ff7a59; color: #fff; font-weight: 700; border-radius: 999px; padding: 7px 12px; cursor: pointer; white-space: nowrap; }
+  .ms-clear { margin: 10px 0 0; font-weight: 700; color: #2e7d32; }
+  .ms-late { margin-top: 10px; font-size: 14px; }
+  .ms-late ul { margin-top: 8px; }
   .maker { text-align: center; color: #fff; font-size: 14px; font-weight: 700; padding: 18px 12px 24px; word-break: keep-all; overflow-wrap: anywhere; }
   .end-card { max-width: 560px; margin: 20px auto; background: #fff; border-radius: 16px; padding: 22px; text-align: center; }
   .end-card h2 { font-size: 30px; margin: 0 0 6px; }
@@ -112,6 +129,8 @@
       <button class="btn-ghost" onclick="clearBrowserCache()">🧹 브라우저 캐시 지우기</button>
     </div>
   </header>
+
+  <section class="panel mission" id="mission"></section>
 
   <div class="grid">
     <section class="panel">
@@ -301,6 +320,7 @@ function fresh() {
     billThis: CFG.bills.reduce((a, b) => a + b[1], 0), // 이번 달 청구 요금 (아직 안 냄)
     autopay: false,            // 공과금 자동이체 신청 여부
     log: [],
+    done: {},                  // 미션 달성 기록 (거래별 성공 횟수)
     assetHist: []              // 달마다 순자산 기록 {m: 개월차, nw: 순자산}
   };
 }
@@ -590,10 +610,115 @@ payMedCheck = guard(payMedCheck);
 payMedCash = guard(payMedCash);
 payInsurance = guard(payInsurance);
 
+// ===== 스테이지 미션: 달마다 하나의 스테이지 =====
+const M = (id, label, how, screen, ok) => ({ id, label, how, screen, ok: ok || (() => (s.done[id] || 0) > 0) });
+const installM = n => M('installPay' + n, `적금 ${n}번째 넣기`, n === 1 ? '📆 적금 → "적금 가입하기"를 누른 뒤 "이번 달 5,000원 넣기"' : '📆 적금 → "이번 달 5,000원 넣기"', 'showInstall', () => (s.done.installPay || 0) >= n);
+const STAGES = [
+  { t: '지갑과 통장 익히기', m: [
+    M('deposit', '입금하기', '💰 입금 → 금액 버튼', 'showDeposit'),
+    M('withdraw', '출금하기', '🏧 출금 → 금액 버튼', 'showWithdraw'),
+    M('payBills', '공과금 직접 내기', '💡 공과금 → "공과금 직접 내기"', 'showBills') ] },
+  { t: '돈의 모양과 자동이체', m: [
+    M('coin', '화폐교환하기', '🟡 화폐교환 → 바꾸기 버튼', 'showCoin'),
+    M('autopay', '공과금 자동이체 신청하기', '💡 공과금 → "자동이체 신청"', 'showBills') ] },
+  { t: '저축 시작', m: [
+    M('saving', '예금 맡기기', '🏦 예금 → "5,000원 맡기기" (3개월 뒤 만기)', 'showSaving'),
+    M('joinInstall', '적금 가입하기', '📆 적금 → "적금 가입하기"', 'showInstall'),
+    installM(1) ] },
+  { t: '돈 보내기', m: [
+    M('send', '송금하기', '📩 송금 → 계좌번호표를 보고 은행·계좌번호·금액 입력', 'showSend'),
+    installM(2) ] },
+  { t: '외국 돈 바꾸기', m: [
+    M('buyFx', '환전하기', '🌍 환전 → 달러·엔·위안 중 하나로 바꾸기', 'showExchange'),
+    installM(3) ] },
+  { t: '예금 만기의 기쁨', m: [
+    M('receive', '예금 만기 받기', '🏦 예금 → "만기 받기" (예금하고 3개월 뒤에 나타나요)', 'showSaving'),
+    installM(4) ] },
+  { t: '돈 빌리기', m: [
+    M('borrow', '대출 받기', '🤝 대출 → "10,000원 빌리기"', 'showLoan'),
+    installM(5) ] },
+  { t: '빚 갚기', m: [
+    M('repay', '대출 갚기', '🤝 대출 → "전부 갚기"', 'showLoan'),
+    installM(6) ] },
+  { t: '알뜰 쇼핑', m: [
+    M('cashReceipt', '현금 쇼핑하고 소득공제용 영수증 받기', '🛒 쇼핑 → 물건 → 현금 → "소득공제용"', 'showShop'),
+    M('check', '체크카드로 쇼핑하기', '🛒 쇼핑 → 물건 → 체크카드', 'showShop') ] },
+  { t: '신용카드 알기', m: [
+    M('credit', '신용카드로 쇼핑하기', '🛒 쇼핑 → 물건 → 신용카드 (일시불 또는 할부)', 'showShop') ] },
+  { t: '건강과 외화 정리', m: [
+    M('med', '병원비 내기', '🏥 병원·보험 → 진료나 약값', 'showHospital'),
+    M('insurance', '보험료 내기', '🏥 병원·보험 → "보험료 내기"', 'showHospital'),
+    M('sellFx', '외화를 원화로 바꾸기', '🌍 환전 → "전부 원화로"', 'showExchange') ] },
+  { t: '마지막 연말정산', m: [
+    M('tax', '연말정산하고 체험 끝내기', '🧾 연말정산 → "연말정산 하고 체험 끝내기"', 'showTax', () => s.finished) ] }
+];
+const SCREENS = { showDeposit, showWithdraw, showBills, showCoin, showSaving, showInstall, showSend, showExchange, showLoan, showShop, showHospital, showTax };
+const allMissions = () => STAGES.reduce((a, st) => a.concat(st.m), []);
+const doneCount = () => allMissions().filter(m => m.ok()).length;
+
+// 거래가 성공(✅)하면 미션 기록을 남겨요
+function track(fn, key) {
+  return function (...args) {
+    const msg = fn(...args);
+    const k = typeof key === 'function' ? key(...args) : key;
+    if (k && String(msg).startsWith('✅')) s.done[k] = (s.done[k] || 0) + 1;
+    return msg;
+  };
+}
+deposit = track(deposit, 'deposit');
+withdraw = track(withdraw, 'withdraw');
+payBills = track(payBills, 'payBills');
+coinSwap = track(coinSwap, 'coin');
+toggleAutopay = track(toggleAutopay, 'autopay');
+openSaving = track(openSaving, 'saving');
+receiveSaving = track(receiveSaving, 'receive');
+joinInstall = track(joinInstall, 'joinInstall');
+payInstall = track(payInstall, 'installPay');
+send = track(send, 'send');
+buyFx = track(buyFx, 'buyFx');
+sellFx = track(sellFx, 'sellFx');
+borrow = track(borrow, 'borrow');
+repay = track(repay, 'repay');
+payCash = track(payCash, (it, receipt) => receipt === '소득공제용' ? 'cashReceipt' : '');
+payCheck = track(payCheck, 'check');
+payCredit = track(payCredit, 'credit');
+payMedCheck = track(payMedCheck, 'med');
+payMedCash = track(payMedCash, 'med');
+payInsurance = track(payInsurance, 'insurance');
+
+function goMission(screen) {
+  openScreen(SCREENS[screen]);
+  $('message').scrollIntoView && $('message').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function drawMission() {
+  const now = Math.min(s.month, STAGES.length);
+  const stage = STAGES[now - 1];
+  const row = (m, tag) => {
+    const ok = m.ok();
+    return `<li class="${ok ? 'ok' : ''}"><span class="mk">${ok ? '✅' : '⬜'}</span><div><b>${tag}${m.label}</b><small>${m.how}</small></div>${ok ? '' : `<button class="go-btn" onclick="goMission('${m.screen}')">하러 가기</button>`}</li>`;
+  };
+  const late = STAGES.slice(0, now - 1).reduce((a, st, i) => a.concat(st.m.filter(m => !m.ok()).map(m => row(m, `[${i + 1}단계] `))), []);
+  const dots = STAGES.map((st, i) => {
+    const clear = st.m.every(m => m.ok());
+    const cls = clear ? 'clear' : i + 1 === now ? 'now' : i + 1 < now ? 'miss' : '';
+    return `<span class="dot ${cls}" title="${i + 1}단계 ${st.t}">${clear ? '★' : i + 1}</span>`;
+  }).join('');
+  const cleared = stage.m.every(m => m.ok());
+  $('mission').innerHTML = `
+    <div class="ms-head"><h2>🚩 ${now}단계 · ${stage.t}</h2><span>전체 미션 <b id="msCount">${doneCount()} / ${allMissions().length}</b></span></div>
+    <div class="dots">${dots}</div>
+    <ul class="ms-list">${stage.m.map(m => row(m, '')).join('')}</ul>
+    ${cleared && now < STAGES.length ? '<p class="ms-clear">🎉 이번 단계 성공! 위의 "📅 한 달 지나기"를 눌러 다음 단계로 가요.</p>' : ''}
+    ${late.length ? `<details class="ms-late"><summary>⏰ 아직 남은 지난 미션 ${late.length}개 (눌러서 보기)</summary><ul class="ms-list">${late.join('')}</ul></details>` : ''}`;
+}
+
 // ===== 한 달 지나기: 이자·용돈·공과금·환율이 한꺼번에 움직여요 =====
 function nextMonth() {
   if (s.finished) return;
   if (s.month >= CFG.lastMonth) { goTax(); return; }
+  const left = STAGES[s.month - 1].m.filter(m => !m.ok());
+  if (left.length && !confirm(`아직 안 한 미션이 있어요.\n${left.map(m => '• ' + m.label).join('\n')}\n\n그래도 다음 달로 갈까요?`)) return;
   const prevRates = Object.fromEntries(Object.keys(CUR).map(c => [c, rateNow(c)]));
   s.month++;
   const ev = [];
@@ -1068,6 +1193,7 @@ function render() {
     `<div class="acc-row${debt ? ' debt' : ''}"><div class="acc-name">${n}</div><div class="acc-val">${v}</div><div class="acc-note">${note2}</div></div>`
   ).join('');
   $('netWorth').textContent = won(netWorth());
+  drawMission();
   const atEnd = s.month >= CFG.lastMonth;
   document.querySelector('.btn-next').textContent = atEnd ? '🧾 연말정산 하러 가기' : '📅 한 달 지나기';
   const tt = $('taxTab');
@@ -1107,6 +1233,7 @@ function drawGuide() {
     <ul>
       <li>시작 금액: 지갑 20,000원, 통장 120,000원이에요.</li>
       <li>돈을 쓸 때 남는 돈이 마이너스가 될 것 같으면 결제가 멈춰요.</li>
+      <li>맨 위의 <b>🚩 단계 미션</b>에서 <b>하러 가기</b>를 누르며 1단계부터 12단계까지 따라 해요.</li>
       <li>오른쪽 <b>📋 업무 메뉴</b>에서 거래를 고르고, 가운데 <b>💬 은행 창구</b>에서 안내에 따라 해요.</li>
       <li>거래를 마쳤으면 상단의 <b>📅 한 달 지나기</b>를 눌러 다음 달로 넘어가요.</li>
     </ul>
@@ -1198,11 +1325,12 @@ function drawEnd() {
   const sign = diff >= 0 ? '+' : '';
   const grade = diff >= start * 0.5 ? '🌟 아주 잘 관리했어요' : diff >= 0 ? '👍 조금 늘렸어요' : '⚠️ 시작보다 줄었어요';
   const rows = list => list.map(([a, b]) => `<div class="tax-row"><span>${a}</span><b>${won(b)}</b></div>`).join('');
-  const summary = `[경북교육은행 체험 결과] 나의 총자산 ${won(f.total)} (가진 돈 ${won(f.assets)} − 낼 돈 ${won(f.debts)}) · 연말정산 환급 ${won(f.refund)} · 시작(${won(start)}) 대비 ${sign}${won(diff)} · ${grade}`;
+  const summary = `[경북교육은행 체험 결과] 나의 총자산 ${won(f.total)} (가진 돈 ${won(f.assets)} − 낼 돈 ${won(f.debts)}) · 연말정산 환급 ${won(f.refund)} · 미션 ${doneCount()}/${allMissions().length} 달성 · 시작(${won(start)}) 대비 ${sign}${won(diff)} · ${grade}`;
   $('endScreen').innerHTML = `<div class="end-card">
     <h2>🎉 은행 체험 끝!</h2>
     <p>12개월 동안의 은행 체험과 연말정산을 모두 마쳤어요.</p>
     <div class="end-total"><span>나의 총자산</span><b id="finalTotal">${won(f.total)}</b><small>공과금·카드값·빚을 모두 계산한 금액</small></div>
+    <p class="ms-result">🚩 미션 <b>${doneCount()} / ${allMissions().length}</b> 달성</p>
     <p><b>${grade}</b> (시작 ${won(start)} 대비 ${sign}${won(diff)})</p>
     <h3>➕ 가진 돈</h3>${rows(f.plus)}<div class="tax-row sum"><span>합계</span><b>${won(f.assets)}</b></div>
     <h3>➖ 낼 돈 (공과금·빚)</h3>${rows(f.minus)}<div class="tax-row sum"><span>합계</span><b>${won(f.debts)}</b></div>
