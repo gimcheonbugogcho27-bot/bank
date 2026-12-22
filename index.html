@@ -456,7 +456,7 @@ function showSaving(extra = '') {
   s.savings.forEach((sv, i) => btns.push({ label: `${won(sv.amount)} 중도해지`, sec: true, run: () => breakSaving(i) }));
   btns.push(back());
   drawScreen(extra, '🏦 예금하기',
-    `은행에 돈을 한꺼번에 맡기고, ${CFG.saveTerm}개월 뒤 이자(${CFG.saveRate * 100}%)를 받아요.\n만기 전에 찾으면(중도해지) 이자를 받지 못해요.\n\n[내 예금]\n${list}`, btns);
+    `은행에 돈을 한꺼번에 맡기고, ${CFG.saveTerm}개월 뒤 이자(${CFG.saveRate * 100}%)를 받아요.\n만기 전에 찾으면(중도해지) 이자를 받지 못해요.\n📅 달이 지나야 만기가 와요. 화면 위의 "한 달 지나기" 버튼을 눌러 보세요.\n\n[내 예금]\n${list}`, btns);
 }
 
 function showInstall(extra = '') {
@@ -469,7 +469,7 @@ function showInstall(extra = '') {
   else btns.push({ label: `이번 달 ${won(CFG.installMonthly)} 넣기`, off: s.paidInstallMonth === s.month || inst.count >= CFG.installTerm, run: payInstall });
   btns.push(back());
   drawScreen(extra, '📆 적금하기',
-    `매달 조금씩 ${CFG.installTerm}번 넣고, 만기에 이자(${CFG.installRate * 100}%)와 함께 받아요.\n\n[내 적금]\n${status}`, btns);
+    `매달 조금씩 ${CFG.installTerm}번 넣고, 만기에 이자(${CFG.installRate * 100}%)와 함께 받아요.\n📅 매달 한 번 넣고, 화면 위의 "한 달 지나기" 버튼을 눌러 다음 달로 넘어가요.\n\n[내 적금]\n${status}`, btns);
 }
 
 function showLoan(extra = '') {
