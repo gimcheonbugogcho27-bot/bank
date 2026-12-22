@@ -186,6 +186,8 @@ let s = fresh();
 let current = null;            // 지금 열려 있는 창구 화면
 let tab = 'log';
 let quizIdx = 0, quizScore = 0;
+const SAVE_KEY = 'gyeongbuk-bank-save-v1';
+
 
 // ===== 공통 도우미 =====
 const won = n => Math.round(n).toLocaleString('ko-KR') + '원';
@@ -532,7 +534,20 @@ function showCoin(extra = '') {
 }
 
 // ===== 계좌 화면, 탭 =====
+// ===== 브라우저(localStorage) 저장 =====
+function saveState() {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch (e) { /* 저장 불가 환경이면 그냥 넘어감 */ }
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (raw) s = Object.assign(fresh(), JSON.parse(raw));
+  } catch (e) { s = fresh(); }
+}
+
 function render() {
+  saveState();
   $('monthChip').textContent = `📅 ${s.month}개월차`;
   $('rateChip').textContent = `💱 1달러 = ${won(rate())}`;
   const sav = s.savings.reduce((a, b) => a + b.amount, 0);
@@ -600,12 +615,14 @@ function answerQuiz(i) {
 function resetAll() {
   if (!confirm('처음부터 다시 시작할까요? 지금까지의 거래가 모두 지워져요.')) return;
   s = fresh();
+  try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
   quizIdx = 0; quizScore = 0;
   openScreen(showHome);
   render();
 }
 
 // ===== 시작 =====
+loadState();
 render();
 openScreen(showHome);
 setTab('log');
