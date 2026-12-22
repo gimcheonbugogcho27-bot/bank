@@ -65,6 +65,8 @@
   .ms-head h2 { margin: 0; }
   .dots { display: flex; flex-wrap: wrap; gap: 5px; margin: 10px 0; }
   .dot { width: 26px; height: 26px; border-radius: 50%; background: #e8eaf6; color: #555; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+  .dot.hard { width: auto; min-width: 26px; padding: 0 6px; border-radius: 13px; box-shadow: 0 0 0 2px #ff7043 inset; }
+  .ms-free { margin: 0 0 8px; font-size: 13px; color: #666; }
   .dot.now { background: #667eea; color: #fff; }
   .dot.clear { background: #ffc107; color: #fff; }
   .dot.miss { background: #ffd9cc; color: #b34700; }
@@ -613,6 +615,8 @@ payInsurance = guard(payInsurance);
 // ===== 스테이지 미션: 달마다 하나의 스테이지 =====
 const M = (id, label, how, screen, ok) => ({ id, label, how, screen, ok: ok || (() => (s.done[id] || 0) > 0) });
 const installM = n => M('installPay' + n, `적금 ${n}번째 넣기`, n === 1 ? '📆 적금 → "적금 가입하기"를 누른 뒤 "이번 달 5,000원 넣기"' : '📆 적금 → "이번 달 5,000원 넣기"', 'showInstall', () => (s.done.installPay || 0) >= n);
+// 🔥 도전 미션: 조건을 한 번 만족하면 달성으로 남아요
+const HARD = (id, label, how, screen, from, cond) => ({ id, label, how, screen, from, cond, hard: true, ok: () => (s.done[id] || 0) > 0 });
 const STAGES = [
   { t: '지갑과 통장 익히기', m: [
     M('deposit', '입금하기', '💰 입금 → 금액 버튼', 'showDeposit'),
@@ -624,7 +628,8 @@ const STAGES = [
   { t: '저축 시작', m: [
     M('saving', '예금 맡기기', '🏦 예금 → "5,000원 맡기기" (3개월 뒤 만기)', 'showSaving'),
     M('joinInstall', '적금 가입하기', '📆 적금 → "적금 가입하기"', 'showInstall'),
-    installM(1) ] },
+    installM(1),
+    HARD('hQuiz', '🔥 퀴즈 10문제 이상 맞히기', '✏️ 퀴즈 탭에서 14문제 중 10개 이상 (틀리면 다시 풀 수 있어요)', 'quiz', 1, () => quizScore >= 10) ] },
   { t: '돈 보내기', m: [
     M('send', '송금하기', '📩 송금 → 계좌번호표를 보고 은행·계좌번호·금액 입력', 'showSend'),
     installM(2) ] },
@@ -633,7 +638,9 @@ const STAGES = [
     installM(3) ] },
   { t: '예금 만기의 기쁨', m: [
     M('receive', '예금 만기 받기', '🏦 예금 → "만기 받기" (예금하고 3개월 뒤에 나타나요)', 'showSaving'),
-    installM(4) ] },
+    installM(4),
+    HARD('hSave', '🔥 저축왕: 예금+적금 25,000원 이상 모으기', '만기 받은 돈을 다시 예금해 보세요. 지금 맡긴 예금과 적금을 더해요', 'showSaving', 6,
+      () => s.savings.reduce((a, b) => a + b.amount, 0) + (s.install ? s.install.paid : 0) >= 25000) ] },
   { t: '돈 빌리기', m: [
     M('borrow', '대출 받기', '🤝 대출 → "10,000원 빌리기"', 'showLoan'),
     installM(5) ] },
@@ -642,17 +649,21 @@ const STAGES = [
     installM(6) ] },
   { t: '알뜰 쇼핑', m: [
     M('cashReceipt', '현금 쇼핑하고 소득공제용 영수증 받기', '🛒 쇼핑 → 물건 → 현금 → "소득공제용"', 'showShop'),
-    M('check', '체크카드로 쇼핑하기', '🛒 쇼핑 → 물건 → 체크카드', 'showShop') ] },
+    M('check', '체크카드로 쇼핑하기', '🛒 쇼핑 → 물건 → 체크카드', 'showShop'),
+    HARD('hFx', '🔥 외환 전문가: 달러·엔·위안 모두 가지기', '🌍 환전 → 세 가지 외화를 동시에 가지고 있어야 해요', 'showExchange', 9,
+      () => s.fx.usd > 0 && s.fx.jpy > 0 && s.fx.cny > 0) ] },
   { t: '신용카드 알기', m: [
     M('credit', '신용카드로 쇼핑하기', '🛒 쇼핑 → 물건 → 신용카드 (일시불 또는 할부)', 'showShop') ] },
   { t: '건강과 외화 정리', m: [
     M('med', '병원비 내기', '🏥 병원·보험 → 진료나 약값', 'showHospital'),
     M('insurance', '보험료 내기', '🏥 병원·보험 → "보험료 내기"', 'showHospital'),
-    M('sellFx', '외화를 원화로 바꾸기', '🌍 환전 → "전부 원화로"', 'showExchange') ] },
+    M('sellFx', '외화를 원화로 바꾸기', '🌍 환전 → "전부 원화로"', 'showExchange'),
+    HARD('hRich', '🔥 알뜰왕: 쇼핑하고도 순자산 130,000원 이상', '11개월차에 ① 체크·신용카드 쇼핑 경험 ② 대출 빚 0원 ③ 미납 공과금 0원 ④ 순자산 130,000원 이상', 'showHome', 11,
+      () => (s.done.check || 0) > 0 && (s.done.credit || 0) > 0 && s.loan === 0 && s.billDue === 0 && netWorth() >= 130000) ] },
   { t: '마지막 연말정산', m: [
     M('tax', '연말정산하고 체험 끝내기', '🧾 연말정산 → "연말정산 하고 체험 끝내기"', 'showTax', () => s.finished) ] }
 ];
-const SCREENS = { showDeposit, showWithdraw, showBills, showCoin, showSaving, showInstall, showSend, showExchange, showLoan, showShop, showHospital, showTax };
+const SCREENS = { showHome, showDeposit, showWithdraw, showBills, showCoin, showSaving, showInstall, showSend, showExchange, showLoan, showShop, showHospital, showTax };
 const allMissions = () => STAGES.reduce((a, st) => a.concat(st.m), []);
 const doneCount = () => allMissions().filter(m => m.ok()).length;
 
@@ -686,7 +697,16 @@ payMedCheck = track(payMedCheck, 'med');
 payMedCash = track(payMedCash, 'med');
 payInsurance = track(payInsurance, 'insurance');
 
+function checkHard() {
+  STAGES.forEach(st => st.m.forEach(m => { if (m.hard && !m.ok() && s.month >= m.from && m.cond()) s.done[m.id] = 1; }));
+}
+
 function goMission(screen) {
+  if (screen === 'quiz') {
+    setTab('quiz');
+    $('tabBody').scrollIntoView && $('tabBody').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return;
+  }
   openScreen(SCREENS[screen]);
   $('message').scrollIntoView && $('message').scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
@@ -701,13 +721,15 @@ function drawMission() {
   const late = STAGES.slice(0, now - 1).reduce((a, st, i) => a.concat(st.m.filter(m => !m.ok()).map(m => row(m, `[${i + 1}단계] `))), []);
   const dots = STAGES.map((st, i) => {
     const clear = st.m.every(m => m.ok());
-    const cls = clear ? 'clear' : i + 1 === now ? 'now' : i + 1 < now ? 'miss' : '';
-    return `<span class="dot ${cls}" title="${i + 1}단계 ${st.t}">${clear ? '★' : i + 1}</span>`;
+    const hard = st.m.some(m => m.hard);
+    const cls = (hard ? 'hard ' : '') + (clear ? 'clear' : i + 1 === now ? 'now' : i + 1 < now ? 'miss' : '');
+    return `<span class="dot ${cls}" title="${i + 1}단계 ${st.t}${hard ? ' (어려움)' : ''}">${clear ? '★' : i + 1}${hard ? '🔥' : ''}</span>`;
   }).join('');
   const cleared = stage.m.every(m => m.ok());
   $('mission').innerHTML = `
-    <div class="ms-head"><h2>🚩 ${now}단계 · ${stage.t}</h2><span>전체 미션 <b id="msCount">${doneCount()} / ${allMissions().length}</b></span></div>
+    <div class="ms-head"><h2>🚩 ${now}단계 · ${stage.t}${stage.m.some(m => m.hard) ? ' 🔥어려움' : ''}</h2><span>전체 미션 <b id="msCount">${doneCount()} / ${allMissions().length}</b></span></div>
     <div class="dots">${dots}</div>
+    <p class="ms-free">미션은 <b>최소 조건</b>이에요. 업무 메뉴의 다른 거래도 자유롭게 더 해 보세요!</p>
     <ul class="ms-list">${stage.m.map(m => row(m, '')).join('')}</ul>
     ${cleared && now < STAGES.length ? '<p class="ms-clear">🎉 이번 단계 성공! 위의 "📅 한 달 지나기"를 눌러 다음 단계로 가요.</p>' : ''}
     ${late.length ? `<details class="ms-late"><summary>⏰ 아직 남은 지난 미션 ${late.length}개 (눌러서 보기)</summary><ul class="ms-list">${late.join('')}</ul></details>` : ''}`;
@@ -1171,6 +1193,7 @@ function loadState() {
 
 function render() {
   recordAsset();
+  checkHard();
   saveState();
   $('monthChip').textContent = `📅 ${s.month}개월차`;
   $('rateChip').textContent = `💱 ${rateText()}`;
@@ -1440,6 +1463,9 @@ function resetAll() {
   setTab('home');
   render();
 }
+
+const answerQuizBase = answerQuiz;
+answerQuiz = function (...args) { answerQuizBase(...args); render(); };
 
 // ===== 시작 =====
 loadState();
