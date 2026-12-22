@@ -125,6 +125,8 @@ const $ = id => document.getElementById(id);
 
 // ===== 설정값: 선생님이 바꿔서 난이도를 조절할 수 있어요 =====
 const CFG = {
+  startWallet: 20000,         // 시작 지갑 현금
+  startBank: 120000,          // 시작 통장 잔액
   salary: 10000,              // 매달 용돈(월급) 입금
   saveRate: 0.05,             // 예금 이자 (만기 이자율)
   saveTerm: 3,                // 예금 기간 (개월)
@@ -194,7 +196,7 @@ const QUIZ = [
 // ===== 상태 =====
 function fresh() {
   return {
-    month: 1, wallet: 200000, bank: 800000,
+    month: 1, wallet: CFG.startWallet, bank: CFG.startBank,
     savings: [],               // 예금 목록 {amount, start}
     install: null,             // 적금 {paid, count}
     paidInstallMonth: 0,       // 적금을 마지막으로 넣은 달
