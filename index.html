@@ -233,6 +233,18 @@ function openSaving(amt) {
   return `✅ ${won(amt)}을 예금에 맡겼어요. ${s.month + CFG.saveTerm}개월차에 만기가 돼요.`;
 }
 
+const isMatured = sv => s.month - sv.start >= CFG.saveTerm;
+const saveInterest = sv => Math.round(sv.amount * CFG.saveRate);
+
+function receiveSaving(i) {
+  const sv = s.savings.splice(i, 1)[0];
+  const interest = saveInterest(sv);
+  const total = sv.amount + interest;
+  s.bank += total;
+  note(`예금 만기 받기 +${won(total)} (이자 ${won(interest)})`);
+  return `✅ 예금 원금 ${won(sv.amount)}과 이자 ${won(interest)}을 받았어요! 총 ${won(total)}`;
+}
+
 function breakSaving(i) {
   const sv = s.savings.splice(i, 1)[0];
   s.bank += sv.amount;
@@ -362,13 +374,10 @@ function nextMonth() {
     note(`대출 이자 +${won(i)} (복리)`);
   }
 
-  s.savings = s.savings.filter(sv => {
-    if (s.month - sv.start < CFG.saveTerm) return true;
-    const i = Math.round(sv.amount * CFG.saveRate);
-    s.bank += sv.amount + i;
-    ev.push(`🎉 예금 만기! 원금 ${won(sv.amount)}과 이자 ${won(i)}을 받았어요.`);
-    note(`예금 만기 +${won(sv.amount + i)}`);
-    return false;
+  s.savings.forEach(sv => {
+    if (s.month - sv.start === CFG.saveTerm) {
+      ev.push(`🎉 예금이 만기됐어요! 원금 ${won(sv.amount)} + 이자 ${won(saveInterest(sv))}. 🏦 예금 화면에서 "만기 받기"를 눌러 받으세요.`);
+    }
   });
 
   if (s.install && s.install.count >= CFG.installTerm) {
@@ -452,13 +461,18 @@ function showWithdraw(extra = '') {
 
 function showSaving(extra = '') {
   const list = s.savings.length
-    ? s.savings.map(sv => `• ${won(sv.amount)} · ${sv.start + CFG.saveTerm}개월차 만기`).join('\n')
+    ? s.savings.map(sv => isMatured(sv)
+        ? `• ${won(sv.amount)} · 🎉 만기! 이자 ${won(saveInterest(sv))} (받을 수 있어요)`
+        : `• ${won(sv.amount)} · ${sv.start + CFG.saveTerm}개월차 만기 (${sv.start + CFG.saveTerm - s.month}달 남음)`).join('\n')
     : '• 맡긴 돈이 없어요';
   const btns = [5000, 10000].map(a => ({ label: `${won(a)} 맡기기`, off: s.bank < a, run: () => openSaving(a) }));
-  s.savings.forEach((sv, i) => btns.push({ label: `${won(sv.amount)} 중도해지`, sec: true, run: () => breakSaving(i) }));
+  s.savings.forEach((sv, i) => {
+    if (isMatured(sv)) btns.push({ label: `만기 받기 ${won(sv.amount + saveInterest(sv))}`, run: () => receiveSaving(i) });
+    else btns.push({ label: `${won(sv.amount)} 중도해지`, sec: true, run: () => breakSaving(i) });
+  });
   btns.push(back());
   drawScreen(extra, '🏦 예금하기',
-    `은행에 돈을 한꺼번에 맡기고, ${CFG.saveTerm}개월 뒤 이자(${CFG.saveRate * 100}%)를 받아요.\n만기 전에 찾으면(중도해지) 이자를 받지 못해요.\n📅 달이 지나야 만기가 와요. 화면 위의 "한 달 지나기" 버튼을 눌러 보세요.\n\n[내 예금]\n${list}`, btns);
+    `은행에 돈을 한꺼번에 맡기고, ${CFG.saveTerm}개월 뒤 이자(${CFG.saveRate * 100}%)를 받아요.\n만기 전에 찾으면(중도해지) 이자를 받지 못해요.\n📅 달이 지나면 만기가 돼요. 만기가 되면 "만기 받기" 버튼이 나와요.\n\n[내 예금]\n${list}`, btns);
 }
 
 function showInstall(extra = '') {
