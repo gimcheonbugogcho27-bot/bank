@@ -47,6 +47,12 @@
   .tips summary { cursor: pointer; font-weight: 700; font-size: 17px; color: #4a56c9; }
   .tips ul { margin: 10px 0 0; padding-left: 20px; line-height: 1.75; font-size: 14px; }
   .tips li { margin-bottom: 2px; }
+  .guide { font-size: 15px; line-height: 1.7; }
+  .guide h3 { color: #4a56c9; margin: 18px 0 6px; font-size: 17px; }
+  .guide ul { margin: 0; padding-left: 20px; }
+  .guide table { width: 100%; border-collapse: collapse; font-size: 14px; background: #fff; }
+  .guide th, .guide td { border-bottom: 1px solid #eef0f8; padding: 6px 8px; text-align: left; vertical-align: top; }
+  .guide th { background: #667eea; color: #fff; }
   .tab-bar { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
   .tab-btn { border: none; background: #dfe3f5; border-radius: 999px; padding: 8px 16px; cursor: pointer; font-weight: 700; color: #444; }
   .tab-btn.on { background: #667eea; color: #fff; }
@@ -78,6 +84,7 @@
       <span class="chip" id="monthChip">📅 1개월차</span>
       <span class="chip" id="rateChip">💱 1달러 = 1,000원</span>
       <button class="btn-next" onclick="nextMonth()">📅 한 달 지나기</button>
+      <button class="btn-ghost" onclick="goHome()">🏠 처음 화면</button>
       <button class="btn-ghost" onclick="resetAll()">🔄 처음부터</button>
       <button class="btn-ghost" onclick="clearBrowserCache()">🧹 브라우저 캐시 지우기</button>
     </div>
@@ -139,7 +146,8 @@
 
   <section class="panel tabs">
     <div class="tab-bar">
-      <button class="tab-btn on" data-tab="log" onclick="setTab('log')">📋 거래 내역</button>
+      <button class="tab-btn on" data-tab="home" onclick="setTab('home')">🏠 홈 가이드</button>
+      <button class="tab-btn" data-tab="log" onclick="setTab('log')">📋 거래 내역</button>
       <button class="tab-btn" data-tab="dict" onclick="setTab('dict')">📖 용어 사전</button>
       <button class="tab-btn" data-tab="quiz" onclick="setTab('quiz')">✏️ 퀴즈</button>
     </div>
@@ -261,7 +269,7 @@ function fresh() {
 }
 let s = fresh();
 let current = null;            // 지금 열려 있는 창구 화면
-let tab = 'log';
+let tab = 'home';
 let quizIdx = 0, quizScore = 0;
 const SAVE_KEY = 'gyeongbuk-bank-save-v2';
 // 가상의 계좌번호표 (실제 계좌가 아니에요)
@@ -972,9 +980,87 @@ function render() {
 function setTab(t) {
   tab = t;
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
-  if (t === 'log') drawLog();
+  if (t === 'home') drawGuide();
+  else if (t === 'log') drawLog();
   else if (t === 'dict') drawDict();
   else renderQuiz();
+}
+
+function goHome() {
+  openScreen(showHome);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function drawGuide() {
+  $('tabBody').innerHTML = `
+  <div class="guide">
+    <h3>🏦 경북교육은행 체험 안내</h3>
+    <p>은행 거래 용어를 배우고, 한 달씩 지나며 돈이 어떻게 움직이는지 직접 체험하는 프로그램이에요. 목표는 <b>12개월 뒤 순자산을 늘리고, 연말정산 환급을 많이 받는 것</b>이에요.</p>
+
+    <h3>🚀 시작하기</h3>
+    <ul>
+      <li>시작 금액: 지갑 20,000원, 통장 120,000원이에요.</li>
+      <li>오른쪽 <b>📋 업무 메뉴</b>에서 거래를 고르고, 가운데 <b>💬 은행 창구</b>에서 안내에 따라 해요.</li>
+      <li>거래를 마쳤으면 상단의 <b>📅 한 달 지나기</b>를 눌러 다음 달로 넘어가요.</li>
+    </ul>
+
+    <h3>🖥️ 화면 구성</h3>
+    <ul>
+      <li><b>📒 내 계좌(왼쪽):</b> 지갑, 통장, 예금, 적금, 달러·엔·위안, 빚, 카드값, 공과금, 순자산</li>
+      <li><b>💬 은행 창구(가운데):</b> 거래 안내와 결과가 나와요.</li>
+      <li><b>📋 업무 메뉴(오른쪽):</b> 아래 메뉴 중 하나를 골라요.</li>
+      <li><b>상단 버튼:</b> 📅 한 달 지나기 · 🏠 처음 화면 · 🔄 처음부터 · 🧹 브라우저 캐시 지우기</li>
+    </ul>
+
+    <h3>📋 업무 메뉴 한눈에 보기</h3>
+    <table>
+      <tr><th>메뉴</th><th>하는 일</th></tr>
+      <tr><td>💰 입금 / 💰 출금</td><td>지갑과 통장 사이에서 돈을 옮겨요.</td></tr>
+      <tr><td>🏦 예금</td><td>돈을 맡기고 3개월 뒤 만기 이자 5%를 받아요. 만기 전에 찾으면 이자가 없어요(중도해지).</td></tr>
+      <tr><td>📆 적금</td><td>매달 5,000원씩 6번 넣고, 만기에 이자 3%를 받아요.</td></tr>
+      <tr><td>🤝 대출</td><td>최대 50,000원까지 빌려요. 매달 빚의 2%가 더해져요(복리).</td></tr>
+      <tr><td>📩 송금</td><td>받는 은행을 고르고, 계좌번호표의 계좌번호로 보내요. 다른 은행은 수수료 500원이에요.</td></tr>
+      <tr><td>🌍 환전</td><td>달러, 엔화, 위안화로 바꿔요. 100원 단위로 입력할 수 있고, 환율은 매달 바뀌어요.</td></tr>
+      <tr><td>🛒 쇼핑</td><td>물건을 고르고 현금(현금영수증), 체크카드, 신용카드(일시불, 3개월 무이자, 6개월 할부)로 결제해요.</td></tr>
+      <tr><td>💡 공과금</td><td>매달 25,000원이 청구돼요. 직접 내거나, 자동이체를 신청할 수 있어요. 내지 않으면 미납과 연체료가 생겨요.</td></tr>
+      <tr><td>🟡 화폐교환</td><td>만원권과 천원권, 동전과 지폐처럼 돈의 모양만 바꿔요. 금액은 같아요.</td></tr>
+      <tr><td>🧾 연말정산</td><td>12개월이 지나 13개월차가 되면 지난해 기록으로 공제를 받고 환급금을 받아요.</td></tr>
+      <tr><td>🏥 병원·보험</td><td>병원비와 약값을 내고, 보장성 보험료(매달 5,000원)를 내요. 연말정산 공제 대상이에요.</td></tr>
+    </table>
+
+    <h3>📅 한 달 지나기를 누르면 생기는 일</h3>
+    <ul>
+      <li>💵 용돈 10,000원이 통장에 들어와요.</li>
+      <li>🤝 빌린 돈이 있으면 이자가 빚에 더해져요.</li>
+      <li>🎉 예금 만기가 되면 알려 줘요. 🏦 예금 메뉴에서 "만기 받기"를 눌러야 돈이 들어와요.</li>
+      <li>💳 신용카드값을 통장에서 내요. 돈이 모자라면 연체료가 붙어요.</li>
+      <li>🧾 이번 달 공과금이 청구돼요. 자동이체를 신청했다면 통장에서 빠져나가요.</li>
+      <li>💱 환율이 바뀌어요. 달러·엔·위안 값이 달마다 달라져요.</li>
+    </ul>
+
+    <h3>🧾 연말정산 방법</h3>
+    <ul>
+      <li>1년(12개월) 동안 쓴 돈을 기록해 두세요. 신용·체크카드, 소득공제용 현금영수증, 병원비, 보험료가 모두 기록돼요.</li>
+      <li>총급여(용돈 12달치)의 25%를 넘게 카드로 써야 카드 공제를 받아요.</li>
+      <li>13개월차가 되면 🧾 연말정산 메뉴에서 공제액과 환급액을 확인하고 환급을 받아요.</li>
+      <li>정산하지 않고 다음 해가 되면 환급을 받지 못해요.</li>
+    </ul>
+
+    <h3>💾 저장과 초기화</h3>
+    <ul>
+      <li>기록은 이 브라우저에 자동 저장돼요. 새로고침해도 이어서 할 수 있어요.</li>
+      <li>🔄 처음부터: 지금 게임을 처음 상태로 되돌려요.</li>
+      <li>🧹 브라우저 캐시 지우기: 이 브라우저에 저장된 기록을 지우고 새로고침해요.</li>
+    </ul>
+
+    <h3>🎓 수업 활동 아이디어</h3>
+    <ul>
+      <li>모둠별로 3개월씩 나눠 체험하고, 순자산이 어떻게 변했는지 기록해 보기</li>
+      <li>대출을 받은 모둠과 받지 않은 모둠의 빚과 이자를 비교하기</li>
+      <li>연말정산 환급을 가장 많이 받는 소비 방법 찾기</li>
+      <li>퀴즈 탭에서 배운 용어를 확인한 뒤 용어 사전으로 복습하기</li>
+    </ul>
+  </div>`;
 }
 
 function drawLog() {
@@ -1032,7 +1118,7 @@ function resetAll() {
 loadState();
 render();
 openScreen(showHome);
-setTab('log');
+setTab('home');
 </script>
 </body>
 </html>
