@@ -86,16 +86,16 @@
     <section class="panel">
       <h2>📋 업무 메뉴</h2>
       <div class="menu-grid">
-        <button class="menu-btn" onclick="open(showDeposit)"><span class="ic">💰</span>입금<small>지갑 → 통장</small></button>
-        <button class="menu-btn" onclick="open(showWithdraw)"><span class="ic">🏧</span>출금<small>통장 → 지갑</small></button>
-        <button class="menu-btn" onclick="open(showSaving)"><span class="ic">🏦</span>예금<small>한꺼번에 맡기기</small></button>
-        <button class="menu-btn" onclick="open(showInstall)"><span class="ic">📆</span>적금<small>매달 나눠 넣기</small></button>
-        <button class="menu-btn" onclick="open(showLoan)"><span class="ic">🤝</span>대출<small>빌리고 이자 내기</small></button>
-        <button class="menu-btn" onclick="open(showSend)"><span class="ic">📩</span>송금<small>수수료 알아보기</small></button>
-        <button class="menu-btn" onclick="open(showExchange)"><span class="ic">🌍</span>환전<small>환율 확인</small></button>
-        <button class="menu-btn" onclick="open(showCard)"><span class="ic">💳</span>카드<small>체크 · 신용</small></button>
-        <button class="menu-btn" onclick="open(showBills)"><span class="ic">💡</span>공과금<small>자동이체</small></button>
-        <button class="menu-btn" onclick="open(showCoin)"><span class="ic">🟡</span>화폐교환<small>지폐 ↔ 동전</small></button>
+        <button class="menu-btn" onclick="openScreen(showDeposit)"><span class="ic">💰</span>입금<small>지갑 → 통장</small></button>
+        <button class="menu-btn" onclick="openScreen(showWithdraw)"><span class="ic">🏧</span>출금<small>통장 → 지갑</small></button>
+        <button class="menu-btn" onclick="openScreen(showSaving)"><span class="ic">🏦</span>예금<small>한꺼번에 맡기기</small></button>
+        <button class="menu-btn" onclick="openScreen(showInstall)"><span class="ic">📆</span>적금<small>매달 나눠 넣기</small></button>
+        <button class="menu-btn" onclick="openScreen(showLoan)"><span class="ic">🤝</span>대출<small>빌리고 이자 내기</small></button>
+        <button class="menu-btn" onclick="openScreen(showSend)"><span class="ic">📩</span>송금<small>수수료 알아보기</small></button>
+        <button class="menu-btn" onclick="openScreen(showExchange)"><span class="ic">🌍</span>환전<small>환율 확인</small></button>
+        <button class="menu-btn" onclick="openScreen(showCard)"><span class="ic">💳</span>카드<small>체크 · 신용</small></button>
+        <button class="menu-btn" onclick="openScreen(showBills)"><span class="ic">💡</span>공과금<small>자동이체</small></button>
+        <button class="menu-btn" onclick="openScreen(showCoin)"><span class="ic">🟡</span>화폐교환<small>지폐 ↔ 동전</small></button>
       </div>
     </section>
   </div>
@@ -411,7 +411,7 @@ function nextMonth() {
 }
 
 // ===== 화면 만들기 =====
-function screen(extra, title, desc, buttons) {
+function drawScreen(extra, title, desc, buttons) {
   const body = (extra ? extra + '\n\n' : '') + (title ? title + '\n' : '') + desc;
   $('message').textContent = body;
   const box = $('actions');
@@ -422,7 +422,7 @@ function screen(extra, title, desc, buttons) {
     el.textContent = b.label;
     el.disabled = !!b.off;
     el.onclick = () => {
-      if (b.go) { open(b.go); return; }
+      if (b.go) { openScreen(b.go); return; }
       const r = b.run ? b.run() : '';
       render();
       current(r || '');
@@ -431,20 +431,20 @@ function screen(extra, title, desc, buttons) {
   });
 }
 
-function open(fn) { current = fn; fn(''); }
+function openScreen(fn) { current = fn; fn(''); }
 
 function showHome(extra = '') {
-  screen(extra, '원하시는 거래를 선택해주세요',
+  drawScreen(extra, '원하시는 거래를 선택해주세요',
     '오른쪽 업무 메뉴에서 거래를 골라요.\n📅 "한 달 지나기"를 누르면 용돈·이자·공과금·환율이 바뀌어요.', []);
 }
 
 function showDeposit(extra = '') {
-  screen(extra, '💰 입금하기', `지갑에 있는 현금을 통장에 넣어요.\n(지갑 현금: ${won(s.wallet)})`,
+  drawScreen(extra, '💰 입금하기', `지갑에 있는 현금을 통장에 넣어요.\n(지갑 현금: ${won(s.wallet)})`,
     [1000, 5000, 10000].map(a => ({ label: `+${won(a)}`, off: s.wallet < a, run: () => deposit(a) })).concat([back()]));
 }
 
 function showWithdraw(extra = '') {
-  screen(extra, '🏧 출금하기', `통장에 있는 돈을 꺼내 지갑에 넣어요.\n(통장 잔액: ${won(s.bank)})`,
+  drawScreen(extra, '🏧 출금하기', `통장에 있는 돈을 꺼내 지갑에 넣어요.\n(통장 잔액: ${won(s.bank)})`,
     [1000, 5000, 10000].map(a => ({ label: `-${won(a)}`, off: s.bank < a, run: () => withdraw(a) })).concat([back()]));
 }
 
@@ -455,7 +455,7 @@ function showSaving(extra = '') {
   const btns = [5000, 10000].map(a => ({ label: `${won(a)} 맡기기`, off: s.bank < a, run: () => openSaving(a) }));
   s.savings.forEach((sv, i) => btns.push({ label: `${won(sv.amount)} 중도해지`, sec: true, run: () => breakSaving(i) }));
   btns.push(back());
-  screen(extra, '🏦 예금하기',
+  drawScreen(extra, '🏦 예금하기',
     `은행에 돈을 한꺼번에 맡기고, ${CFG.saveTerm}개월 뒤 이자(${CFG.saveRate * 100}%)를 받아요.\n만기 전에 찾으면(중도해지) 이자를 받지 못해요.\n\n[내 예금]\n${list}`, btns);
 }
 
@@ -468,7 +468,7 @@ function showInstall(extra = '') {
   if (!inst) btns.push({ label: '적금 가입하기', run: joinInstall });
   else btns.push({ label: `이번 달 ${won(CFG.installMonthly)} 넣기`, off: s.paidInstallMonth === s.month || inst.count >= CFG.installTerm, run: payInstall });
   btns.push(back());
-  screen(extra, '📆 적금하기',
+  drawScreen(extra, '📆 적금하기',
     `매달 조금씩 ${CFG.installTerm}번 넣고, 만기에 이자(${CFG.installRate * 100}%)와 함께 받아요.\n\n[내 적금]\n${status}`, btns);
 }
 
@@ -477,12 +477,12 @@ function showLoan(extra = '') {
   btns.push({ label: '10,000원 갚기', off: s.loan === 0, run: () => repay(10000) });
   btns.push({ label: '전부 갚기', off: s.loan === 0, run: () => repay(Infinity) });
   btns.push(back());
-  screen(extra, '🤝 대출하기',
+  drawScreen(extra, '🤝 대출하기',
     `은행에서 돈을 빌려요. 한 달이 지날 때마다 빚의 ${CFG.loanRate * 100}%만큼 이자가 붙어요.\n이자에도 이자가 붙는 것을 '복리'라고 해요.\n\n[현재 빚] ${won(s.loan)} (한도 ${won(CFG.loanLimit)})`, btns);
 }
 
 function showSend(extra = '') {
-  screen(extra, '📩 송금하기',
+  drawScreen(extra, '📩 송금하기',
     '다른 사람에게 돈을 보내요.\n같은 은행 송금은 수수료가 없고, 다른 은행으로 보낼 때는 수수료가 있어요.', [
       { label: '엄마에게 5,000원 (수수료 0원)', off: s.bank < 5000, run: () => send('엄마', 5000, 0) },
       { label: '할머니에게 10,000원 (수수료 0원)', off: s.bank < 10000, run: () => send('할머니', 10000, 0) },
@@ -493,7 +493,7 @@ function showSend(extra = '') {
 
 function showExchange(extra = '') {
   const r = rate();
-  screen(extra, '🌍 환전하기',
+  drawScreen(extra, '🌍 환전하기',
     `지금 환율: 1달러 = ${won(r)}\n환율은 달마다 바뀌어요. 달러 값이 오르면, 달러를 팔 때 원화를 더 받아요.\n\n[내 달러] $${s.usd.toFixed(2)} (≈ ${won(s.usd * r)})`, [
       { label: '10,000원 → 달러', off: s.bank < 10000, run: () => toUsd(10000) },
       { label: '20,000원 → 달러', off: s.bank < 20000, run: () => toUsd(20000) },
@@ -503,7 +503,7 @@ function showExchange(extra = '') {
 }
 
 function showCard(extra = '') {
-  screen(extra, '💳 카드 결제',
+  drawScreen(extra, '💳 카드 결제',
     `체크카드: 통장에서 바로 빠져요.\n신용카드: 한도(${won(CFG.cardLimit)}) 안에서 먼저 쓰고, 다음 달에 카드값으로 내요.\n\n[다음 달에 낼 카드값] ${won(s.cardBill)}`, [
       { label: '체크카드 3,000원 (간식)', off: s.bank < 3000, run: () => cardCheck(3000) },
       { label: '체크카드 5,000원 (문구)', off: s.bank < 5000, run: () => cardCheck(5000) },
@@ -516,7 +516,7 @@ function showCard(extra = '') {
 
 function showBills(extra = '') {
   const list = CFG.bills.map(([n, a]) => `• ${n}요금 ${won(a)}`).join('\n');
-  screen(extra, '💡 공과금',
+  drawScreen(extra, '💡 공과금',
     `전기·수도·가스 요금은 매달 통장에서 자동으로 빠져요. 이것을 '자동이체'라고 해요.\n잔액이 모자라면 요금이 밀리고 연체료가 붙어요.\n\n[매달 자동이체]\n${list}\n합계 ${won(billTotal())}\n\n[미납 공과금] ${won(s.billDue)}`, [
       { label: '미납 공과금 내기', off: s.billDue === 0, run: () => payBills() },
       back()
@@ -524,7 +524,7 @@ function showBills(extra = '') {
 }
 
 function showCoin(extra = '') {
-  screen(extra, '🟡 화폐교환', '같은 금액이지만 모양을 바꿔요. 돈의 양은 그대로예요.', [
+  drawScreen(extra, '🟡 화폐교환', '같은 금액이지만 모양을 바꿔요. 돈의 양은 그대로예요.', [
     { label: '만원권 1장 → 천원권 10장', run: () => coinSwap('bill') },
     { label: '백원 동전 10개 → 천원권 1장', run: () => coinSwap('coin') },
     back()
@@ -601,13 +601,13 @@ function resetAll() {
   if (!confirm('처음부터 다시 시작할까요? 지금까지의 거래가 모두 지워져요.')) return;
   s = fresh();
   quizIdx = 0; quizScore = 0;
-  open(showHome);
+  openScreen(showHome);
   render();
 }
 
 // ===== 시작 =====
 render();
-open(showHome);
+openScreen(showHome);
 setTab('log');
 </script>
 </body>
