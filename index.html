@@ -56,6 +56,19 @@
   .tab-bar { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
   .tab-btn { border: none; background: #dfe3f5; border-radius: 999px; padding: 8px 16px; cursor: pointer; font-weight: 700; color: #444; }
   .tab-btn.on { background: #667eea; color: #fff; }
+  .tab-btn[hidden] { display: none; }
+  .tab-btn.alert { animation: blink 1.2s infinite; }
+  @keyframes blink { 50% { box-shadow: 0 0 0 4px #ffb74d; } }
+  .btn-next:disabled { opacity: .55; cursor: not-allowed; }
+  .lock-msg { background: #fff3e0; border-radius: 10px; padding: 8px 12px; font-weight: 700; color: #b35c00; }
+  .bar-row { display: flex; align-items: center; gap: 8px; margin: 4px 0; font-size: 14px; }
+  .bar-m { width: 56px; }
+  .bar-track { flex: 1; background: #eef0fb; border-radius: 6px; height: 14px; overflow: hidden; }
+  .bar-fill { height: 100%; background: #667eea; }
+  .bar-fill.neg { background: #e57373; }
+  .bar-v { min-width: 110px; text-align: right; }
+  .asset-sum { background: #f5f6ff; border-radius: 10px; padding: 10px; font-size: 14px; }
+  .tax-row { display: flex; justify-content: space-between; border-bottom: 1px solid #eee; padding: 6px 0; font-size: 14px; }
   .log-item { display: flex; justify-content: space-between; background: #fff; border-radius: 8px; padding: 9px 12px; margin-bottom: 6px; font-size: 14px; }
   .log-m { color: #999; font-size: 12px; white-space: nowrap; margin-left: 10px; }
   .term { background: #fff; border-radius: 10px; padding: 10px 14px; margin-bottom: 8px; font-size: 15px; }
@@ -151,6 +164,8 @@
       <button class="tab-btn" data-tab="log" onclick="setTab('log')">📋 거래 내역</button>
       <button class="tab-btn" data-tab="dict" onclick="setTab('dict')">📖 용어 사전</button>
       <button class="tab-btn" data-tab="quiz" onclick="setTab('quiz')">✏️ 퀴즈</button>
+      <button class="tab-btn" id="taxTab" data-tab="tax" onclick="setTab('tax')" hidden>🧾 연말정산</button>
+      <button class="tab-btn" data-tab="asset" onclick="setTab('asset')">📊 총 자산</button>
     </div>
     <div id="tabBody"></div>
   </section>
@@ -275,7 +290,8 @@ function fresh() {
     billDue: 0,                // 미납 공과금 (못 낸 요금)
     billThis: CFG.bills.reduce((a, b) => a + b[1], 0), // 이번 달 청구 요금 (아직 안 냄)
     autopay: false,            // 공과금 자동이체 신청 여부
-    log: []
+    log: [],
+    assetHist: []              // 달마다 순자산 기록 {m: 개월차, nw: 순자산}
   };
 }
 let s = fresh();
@@ -535,20 +551,21 @@ function coinSwap(kind) {
 
 // ===== 한 달 지나기: 이자·용돈·공과금·환율이 한꺼번에 움직여요 =====
 function nextMonth() {
+  if (s.settleReady) {
+    render();
+    current('🔒 1년이 지났어요! 🧾 연말정산 탭에서 지난해 환급을 받아야 다음 달로 넘어갈 수 있어요.');
+    return;
+  }
   const prevRates = Object.fromEntries(Object.keys(CUR).map(c => [c, rateNow(c)]));
   s.month++;
   const ev = [];
 
   if ((s.month - 1) % 12 === 0) {
-    if (s.settleReady) {
-      note('지난해 연말정산을 하지 않아 환급을 받지 못했어요');
-      ev.push('⚠️ 지난해 연말정산을 하지 않아서 환급을 받지 못했어요.');
-    }
     s.prevYr = s.yr;
     s.yr = { income: 0, credit: 0, debit: 0, medical: 0, insurance: 0 };
     s.settleReady = true;
     s.lastSettle = '';
-    ev.push('📆 새해가 됐어요! 지난해 연말정산을 🧾 연말정산 메뉴에서 할 수 있어요.');
+    ev.push('📆 1년이 지났어요! 🧾 연말정산 탭에서 지난해 환급을 받아야 다음 달로 넘어갈 수 있어요.');
   }
   s.bank += CFG.salary;
   s.yr.income += CFG.salary;
@@ -623,6 +640,7 @@ function nextMonth() {
   });
 
   render();
+  if (s.settleReady) setTab('tax');
   current(`📅 ${s.month}개월차가 되었어요!\n` + ev.join('\n'));
 }
 
@@ -964,6 +982,7 @@ function loadState() {
 }
 
 function render() {
+  recordAsset();
   saveState();
   $('monthChip').textContent = `📅 ${s.month}개월차`;
   $('rateChip').textContent = `💱 ${rateText()}`;
@@ -985,7 +1004,15 @@ function render() {
     `<div class="acc-row${debt ? ' debt' : ''}"><div class="acc-name">${n}</div><div class="acc-val">${v}</div><div class="acc-note">${note2}</div></div>`
   ).join('');
   $('netWorth').textContent = won(netWorth());
+  const nb = document.querySelector('.btn-next');
+  nb.disabled = s.settleReady;
+  nb.textContent = s.settleReady ? '🔒 연말정산을 먼저 해요' : '📅 한 달 지나기';
+  const tt = $('taxTab');
+  tt.hidden = !s.prevYr;
+  tt.classList.toggle('alert', s.settleReady);
   if (tab === 'log') drawLog();
+  else if (tab === 'tax') drawTaxTab();
+  else if (tab === 'asset') drawAssetTab();
 }
 
 function setTab(t) {
@@ -994,6 +1021,8 @@ function setTab(t) {
   if (t === 'home') drawGuide();
   else if (t === 'log') drawLog();
   else if (t === 'dict') drawDict();
+  else if (t === 'tax') drawTaxTab();
+  else if (t === 'asset') drawAssetTab();
   else renderQuiz();
 }
 
@@ -1074,10 +1103,94 @@ function drawGuide() {
   </div>`;
 }
 
-function drawLog() {
-  $('tabBody').innerHTML = s.log.length
+// ===== 자산 기록 · 연말정산 탭 · 총 자산 탭 =====
+function recordAsset() {
+  const nw = netWorth();
+  const last = s.assetHist[s.assetHist.length - 1];
+  if (last && last.m === s.month) last.nw = nw;
+  else s.assetHist.push({ m: s.month, nw });
+}
+
+function drawTaxTab() {
+  if (!s.prevYr) {
+    $('tabBody').innerHTML = '<div class="guide"><h3>🧾 연말정산</h3><p>아직 1년이 지나지 않았어요. 12개월이 지나 13개월차가 되면 이 탭이 열려요.</p></div>';
+    return;
+  }
+  const c = settleCalc(s.prevYr);
+  const rows = [
+    ['1년 용돈 합계 (총급여)', won(c.salary)],
+    ['최저사용금액 (총급여의 25%)', won(c.minUse)],
+    ['신용카드 사용액 (공제율 15%)', won(c.credit)],
+    ['체크카드·소득공제용 현금영수증 (공제율 30%)', won(c.debit)],
+    ['카드 공제', won(c.cardDeduct)],
+    ['의료비 공제 (총급여 3% 초과분의 15%)', won(c.medDeduct)],
+    [`보장성 보험료 공제 (한도 ${won(CFG.insLimit)}, 12%)`, won(c.insDeduct)],
+    ['공제액 합계', won(c.deduction)],
+    [`환급액 (공제액 × ${CFG.taxRate * 100}%)`, won(c.refund)]
+  ].map(([a, b]) => `<div class="tax-row"><span>${a}</span><b>${b}</b></div>`).join('');
+  const lock = s.settleReady ? '<p class="lock-msg">🔒 연말정산을 해야 다음 달로 넘어갈 수 있어요.</p>' : '';
+  const btn = s.settleReady ? `<button class="action-btn" onclick="settleFromTab()">💰 환급 ${won(c.refund)} 받기</button>` : '';
+  const done = !s.settleReady && s.lastSettle ? `<p>${s.lastSettle}</p>` : '';
+  $('tabBody').innerHTML = `<div class="guide"><h3>🧾 지난해 연말정산</h3>${lock}<p>1년 동안 쓴 내역으로 환급을 계산해요.</p>${rows}<div style="margin-top:10px">${btn}</div>${done}
+    <h3 style="margin-top:14px">📋 거래 내역</h3>${logHtml()}</div>`;
+}
+
+function settleFromTab() {
+  settleNow();
+  render();
+}
+
+function drawAssetTab() {
+  const sav = s.savings.reduce((a, b) => a + b.amount, 0);
+  const inst = s.install ? s.install.paid : 0;
+  const fx = fxValue('usd') + fxValue('jpy') + fxValue('cny');
+  const assets = s.wallet + s.bank + sav + inst + fx;
+  const debts = s.loan + s.cardBill + s.billDue + s.billThis;
+  const nw = netWorth();
+  const start = CFG.startWallet + CFG.startBank;
+  const diff = nw - start;
+  const pct = Math.round(diff / start * 100);
+  const grade = diff >= start * 0.5 ? '🌟 아주 잘 관리했어요' : diff >= 0 ? '👍 조금 늘렸어요' : '⚠️ 시작보다 줄었어요';
+  const sign = diff >= 0 ? '+' : '';
+  const summary = `[경북교육은행 자산] ${s.month}개월차 · 총자산 ${won(assets)} · 총부채 ${won(debts)} · 순자산 ${won(nw)} · 시작(${won(start)}) 대비 ${sign}${won(diff)} (${sign}${pct}%) · ${grade}`;
+  const hist = s.assetHist.slice(-24);
+  const maxAbs = Math.max(1, ...hist.map(h => Math.abs(h.nw)));
+  const bars = hist.map(h => `<div class="bar-row"><span class="bar-m">${h.m}개월</span><div class="bar-track"><div class="bar-fill${h.nw < 0 ? ' neg' : ''}" style="width:${Math.abs(h.nw) / maxAbs * 100}%"></div></div><b class="bar-v">${won(h.nw)}</b></div>`).join('');
+  $('tabBody').innerHTML = `<div class="guide">
+    <h3>📊 총 자산</h3>
+    <p>지금까지 얼마나 자산을 잘 관리했는지 보여줘요. (순자산 = 자산 − 부채)</p>
+    <div class="tax-row"><span>💰 총 자산</span><b>${won(assets)}</b></div>
+    <div class="tax-row"><span>🤝 총 부채</span><b>${won(debts)}</b></div>
+    <div class="tax-row"><span>💎 순자산</span><b>${won(nw)}</b></div>
+    <div class="tax-row"><span>🏁 시작 순자산</span><b>${won(start)}</b></div>
+    <div class="tax-row"><span>📈 시작 대비 변화</span><b>${sign}${won(diff)} (${sign}${pct}%)</b></div>
+    <p style="margin-top:10px"><b>${grade}</b> <span style="color:#777;font-size:13px">(시작 순자산의 50% 이상 늘리면 아주 잘한 거예요)</span></p>
+    <h3 style="margin-top:14px">📅 달마다 순자산</h3>
+    ${bars || '<p>아직 기록이 없어요.</p>'}
+    <h3 style="margin-top:14px">📋 결과 요약</h3>
+    <div class="asset-sum" id="assetSummary">${summary}</div>
+    <div style="margin-top:8px"><button class="action-btn" onclick="copyAsset()">📋 요약 복사하기</button> <span id="copyMsg" style="font-size:13px;color:#555"></span></div>
+    <h3 style="margin-top:14px">📋 거래 내역</h3>
+    ${logHtml()}
+  </div>`;
+}
+
+function copyAsset() {
+  const t = $('assetSummary').textContent;
+  Promise.resolve()
+    .then(() => navigator.clipboard.writeText(t))
+    .then(() => { $('copyMsg').textContent = '✅ 복사했어요! 선생님께 붙여넣어 주세요.'; })
+    .catch(() => { $('copyMsg').textContent = '복사가 안 돼요. 요약 글을 드래그해서 복사해 주세요.'; });
+}
+
+function logHtml() {
+  return s.log.length
     ? s.log.map(e => `<div class="log-item"><span>${e.t}</span><span class="log-m">${e.m}개월차</span></div>`).join('')
     : '<div class="log-item"><span>아직 거래 내역이 없어요</span></div>';
+}
+
+function drawLog() {
+  $('tabBody').innerHTML = logHtml();
 }
 
 function drawDict() {
