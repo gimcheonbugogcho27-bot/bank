@@ -339,11 +339,14 @@ function note(text) {
   if (s.log.length > 60) s.log.pop();
 }
 
+// 할부로 샀지만 아직 청구되지 않은 금액 (갚아야 할 돈)
+const planLeft = () => s.plans.reduce((a, p) => a + p.monthly * p.left, 0);
+
 function netWorth() {
   const sav = s.savings.reduce((a, b) => a + b.amount, 0);
   const inst = s.install ? s.install.paid : 0;
   const assets = s.wallet + s.bank + sav + inst + fxValue('usd') + fxValue('jpy') + fxValue('cny');
-  const debts = s.loan + s.cardBill + s.billDue + s.billThis;
+  const debts = s.loan + s.cardBill + planLeft() + s.billDue + s.billThis;
   return assets - debts;
 }
 
@@ -997,6 +1000,7 @@ function render() {
     ['🇨🇳 위안화', CUR.cny.fmt(s.fx.cny), `≈ ${won(fxValue('cny'))}`, false],
     ['🤝 대출 빚', won(s.loan), '갚아야 할 돈 (이자 포함)', true],
     ['💳 카드값', won(s.cardBill), '다음 달에 내야 할 돈', true],
+    ['📅 남은 할부금', won(planLeft()), '앞으로 카드값으로 청구될 돈', true],
     ['🧾 이번 달 공과금', won(s.billThis), s.autopay ? '자동이체 신청함' : '아직 안 낸 요금 (직접 내기 필요)', true],
     ['⚠️ 미납 공과금', won(s.billDue), '못 내서 밀린 요금 (연체료 포함)', true]
   ];
@@ -1145,7 +1149,7 @@ function drawAssetTab() {
   const inst = s.install ? s.install.paid : 0;
   const fx = fxValue('usd') + fxValue('jpy') + fxValue('cny');
   const assets = s.wallet + s.bank + sav + inst + fx;
-  const debts = s.loan + s.cardBill + s.billDue + s.billThis;
+  const debts = s.loan + s.cardBill + planLeft() + s.billDue + s.billThis;
   const nw = netWorth();
   const start = CFG.startWallet + CFG.startBank - CFG.bills.reduce((a, b) => a + b[1], 0);  // 처음 순자산 (첫 달 공과금은 부채)
   const diff = nw - start;
