@@ -85,6 +85,28 @@
   .intro-ic { font-size: 48px; }
   .intro-card h2 { margin: 8px 0; color: #4a56c9; }
   .intro-card .action-btn { font-size: 17px; padding: 12px 22px; }
+  .swap { text-align: center; margin-top: 12px; }
+  .swap-box { background: #fff; border-radius: 12px; padding: 10px; }
+  .swap-box > b { font-size: 14px; }
+  .swap-arrow { font-size: 22px; margin: 4px 0; }
+  .money-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; padding: 10px 0; min-height: 62px; }
+  .money { display: inline-flex; align-items: center; justify-content: center; font-weight: 800; box-sizing: border-box; }
+  .money.bill { border-radius: 6px; border: 2px solid; }
+  .money.man { width: 130px; height: 62px; background: linear-gradient(135deg, #d9f2d0, #9fd68f); border-color: #4f9a45; color: #265e1f; font-size: 20px; }
+  .money.chun { width: 62px; height: 32px; background: linear-gradient(135deg, #dcebfb, #a7c9ee); border-color: #4a7db8; color: #1f4b7e; font-size: 12px; }
+  .money.coin { width: 40px; height: 40px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff, #c9ccd1 60%, #9ea3ab); border: 2px solid #7d828b; color: #333; font-size: 13px; }
+  .money.leave { animation: leave .6s ease-in .5s forwards; }
+  .money.arrive { opacity: 0; animation: arrive .45s cubic-bezier(.2, 1.4, .4, 1) calc(1s + var(--i) * .2s) forwards; }
+  @keyframes leave { 30% { transform: scale(1.2) rotate(-6deg); } 100% { transform: translateY(14px) scale(.85); opacity: .25; } }
+  @keyframes arrive { from { opacity: 0; transform: translateY(-70px) scale(.4) rotate(-15deg); } to { opacity: 1; transform: none; } }
+  .swap-count { font-size: 14px; color: #555; }
+  .swap-count b { font-size: 20px; color: #4a56c9; }
+  .swap-same { font-weight: 800; color: #2e7d32; margin: 8px 0; }
+  .swap-same[hidden] { display: none; }
+  .quiz-info { font-size: 13px; color: #666; margin: 0 0 8px; }
+  .quiz-reward { margin-top: 8px; font-weight: 800; color: #b26a00; background: #fff4d6; border-radius: 10px; padding: 8px 12px; animation: pop .5s cubic-bezier(.2, 1.6, .4, 1); }
+  .quiz-reward.done { font-weight: 400; color: #777; background: #f1f1f1; }
+  @keyframes pop { from { transform: scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
   .maker { text-align: center; color: #fff; font-size: 14px; font-weight: 700; padding: 18px 12px 24px; word-break: keep-all; overflow-wrap: anywhere; }
   .end-card { max-width: 560px; margin: 20px auto; background: #fff; border-radius: 16px; padding: 22px; text-align: center; }
   .end-card h2 { font-size: 30px; margin: 0 0 6px; }
@@ -234,6 +256,7 @@ const CFG = {
   cardLimit: 30000,           // 신용카드 한도
   lateFee: 1000,              // 연체료
   lastMonth: 12,              // 체험 마지막 달
+  quizReward: 1000,           // 퀴즈 정답 포인트 현금 (문제마다 한 번)
   taxRate: 0.2,               // 연말정산 환급률 (교육용 가상 값)
   insPremium: 5000,           // 보장성 보험료 (매달 내기)
   insLimit: 100000,           // 보험료 공제 한도 (교육용)
@@ -337,6 +360,7 @@ function fresh() {
     autopay: false,            // 공과금 자동이체 신청 여부
     log: [],
     done: {},                  // 미션 달성 기록 (거래별 성공 횟수)
+    quizPaid: {},              // 포인트 현금을 이미 받은 퀴즈 번호
     assetHist: []              // 달마다 순자산 기록 {m: 개월차, nw: 순자산}
   };
 }
@@ -590,6 +614,7 @@ function toggleAutopay() {
 }
 
 function coinSwap(kind) {
+  lastSwap = kind;
   if (kind === 'bill') {
     note('화폐교환 (만원권 1장 → 천원권 10장)');
     return '✅ 만원권 1장을 천원권 10장으로 바꿨어요.\n🟡 금액은 똑같이 10,000원이에요. 지갑 돈의 양은 그대로예요.';
@@ -643,7 +668,7 @@ const STAGES = [
     M('saving', '예금 맡기기', '🏦 예금 → "5,000원 맡기기" (3개월 뒤 만기)', 'showSaving'),
     M('joinInstall', '적금 가입하기', '📆 적금 → "적금 가입하기"', 'showInstall'),
     installM(1),
-    HARD('hQuiz', '🔥 퀴즈 10문제 이상 맞히기', '✏️ 퀴즈 탭에서 14문제 중 10개 이상 (틀리면 다시 풀 수 있어요)', 'quiz', 1, () => quizScore >= 10) ] },
+    HARD('hQuiz', '🔥 퀴즈 10문제 이상 맞히기', '✏️ 퀴즈 탭에서 14문제 중 10개 이상 (맞히면 포인트 현금! 다시 풀 수 있어요)', 'quiz', 1, () => quizScore >= 10) ] },
   { t: '돈 보내기', m: [
     M('send', '송금하기', '📩 송금 → 계좌번호표를 보고 은행·계좌번호·금액 입력', 'showSend'),
     installM(2) ] },
@@ -1179,12 +1204,41 @@ function showBills(extra = '') {
     ]);
 }
 
+// ===== 화폐교환 애니메이션 =====
+let lastSwap = null;
+const SWAPS = {
+  bill: { from: { n: 1, cls: 'bill man', label: '10,000', value: 10000 }, to: { n: 10, cls: 'bill chun', label: '1,000', value: 1000 }, fromText: '만원권 1장', toText: '천원권 10장' },
+  coin: { from: { n: 10, cls: 'coin', label: '100', value: 100 }, to: { n: 1, cls: 'bill chun', label: '1,000', value: 1000 }, fromText: '백원 동전 10개', toText: '천원권 1장' }
+};
+
+function playSwap(kind) {
+  const w = SWAPS[kind];
+  const items = (side, anim) => Array.from({ length: side.n }, (_, i) =>
+    `<span class="money ${side.cls} ${anim}" style="--i:${i}">${side.label}${side.cls === 'coin' ? '' : '원'}</span>`).join('');
+  $('ledger').innerHTML = `<div class="swap" id="swap">
+    <div class="swap-box"><b>바꾸기 전 · ${w.fromText}</b><div class="money-row">${items(w.from, 'leave')}</div></div>
+    <div class="swap-arrow">⬇️</div>
+    <div class="swap-box"><b>바꾼 후 · ${w.toText}</b><div class="money-row">${items(w.to, 'arrive')}</div>
+      <div class="swap-count">센 돈: <b id="swapCount">0원</b></div></div>
+    <p class="swap-same" id="swapSame" hidden>✨ 모양은 바뀌었지만 금액은 똑같이 ${won(w.to.n * w.to.value)}이에요!</p>
+    <button class="action-btn secondary" onclick="playSwap('${kind}')">🔁 다시 보기</button>
+  </div>`;
+  let sum = 0;
+  $('swap').querySelectorAll('.arrive').forEach(el => el.addEventListener('animationend', () => {
+    sum += w.to.value;
+    $('swapCount').textContent = won(sum);
+    if (sum === w.to.n * w.to.value) $('swapSame').hidden = false;
+  }));
+  if ($('swap').scrollIntoView) $('swap').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
 function showCoin(extra = '') {
   drawScreen(extra, '🟡 화폐교환', '같은 금액이지만 모양을 바꿔요. 돈의 양은 그대로예요.', [
     { label: '만원권 1장 → 천원권 10장', run: () => coinSwap('bill') },
     { label: '백원 동전 10개 → 천원권 1장', run: () => coinSwap('coin') },
     back()
   ]);
+  if (lastSwap) { const k = lastSwap; lastSwap = null; playSwap(k); }
 }
 
 // ===== 계좌 화면, 탭 =====
@@ -1271,6 +1325,7 @@ function drawGuide() {
       <li>시작 금액: 지갑 20,000원, 통장 120,000원이에요.</li>
       <li>돈을 쓸 때 남는 돈이 마이너스가 될 것 같으면 결제가 멈춰요.</li>
       <li>맨 위의 <b>🚩 단계 미션</b>에서 <b>하러 가기</b>를 누르며 1단계부터 12단계까지 따라 해요.</li>
+      <li><b>✏️ 퀴즈</b>를 맞히면 문제마다 1,000원 포인트 현금이 지갑에 들어와요.</li>
       <li>오른쪽 <b>📋 업무 메뉴</b>에서 거래를 고르고, 가운데 <b>💬 은행 창구</b>에서 안내에 따라 해요.</li>
       <li>거래를 마쳤으면 상단의 <b>📅 한 달 지나기</b>를 눌러 다음 달로 넘어가요.</li>
     </ul>
@@ -1444,7 +1499,8 @@ function renderQuiz() {
     return;
   }
   const q = QUIZ[quizIdx];
-  body.innerHTML = `<div class="quiz-topic">[${q.t}]</div><div class="quiz-q">${quizIdx + 1} / ${QUIZ.length}. ${q.q}</div>` +
+  const got = Object.keys(s.quizPaid).length * CFG.quizReward;
+  body.innerHTML = `<p class="quiz-info">🪙 맞히면 문제마다 ${won(CFG.quizReward)} (한 번씩) · 지금까지 받은 돈 <b>${won(got)}</b></p><div class="quiz-topic">[${q.t}]</div><div class="quiz-q">${quizIdx + 1} / ${QUIZ.length}. ${q.q}</div>` +
     q.o.map((t, i) => `<button class="quiz-opt" onclick="answerQuiz(${i})">${t}</button>`).join('') +
     `<div id="qexp"></div>`;
 }
@@ -1453,12 +1509,21 @@ function answerQuiz(i) {
   const q = QUIZ[quizIdx];
   const ok = i === q.a;
   if (ok) quizScore++;
+  let reward = '';
+  if (ok && !s.quizPaid[quizIdx]) {
+    s.quizPaid[quizIdx] = 1;
+    s.wallet += CFG.quizReward;
+    note(`퀴즈 정답 포인트 현금 +${won(CFG.quizReward)}`);
+    reward = `<div class="quiz-reward">🪙 포인트 현금 +${won(CFG.quizReward)}! 지갑에 넣었어요.</div>`;
+  } else if (ok) {
+    reward = '<div class="quiz-reward done">이 문제의 포인트 현금은 이미 받았어요.</div>';
+  }
   document.querySelectorAll('.quiz-opt').forEach((b, k) => {
     b.disabled = true;
     if (k === q.a) b.style.borderColor = '#2e9e5b';
     if (k === i && !ok) b.style.borderColor = '#d9534f';
   });
-  $('qexp').innerHTML = `<div class="quiz-exp">${ok ? '⭕ 맞았어요! ' : '❌ 아쉬워요. '}${q.e}</div>
+  $('qexp').innerHTML = `<div class="quiz-exp">${ok ? '⭕ 맞았어요! ' : '❌ 아쉬워요. '}${q.e}</div>${reward}
     <button class="action-btn" style="margin-top:10px" onclick="quizIdx++;renderQuiz()">${quizIdx + 1 < QUIZ.length ? '다음 문제' : '결과 보기'}</button>`;
 }
 
