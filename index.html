@@ -123,6 +123,18 @@
   .confetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 60; }
   .confetti span { position: absolute; top: -40px; animation: fall linear forwards; }
   @keyframes fall { to { transform: translateY(110vh) rotate(540deg); } }
+  /* 미션 칸을 가장 눈에 띄게 */
+  .panel.mission { background: linear-gradient(135deg, #fff8d6, #ffe9a8); border: 4px solid #ff8f00; box-shadow: 0 8px 24px rgba(255, 143, 0, .35); padding: 16px; }
+  .mission .ms-head h2 { font-size: 24px; color: #bf360c; }
+  .mission #msCount { background: #bf360c; color: #fff; border-radius: 999px; padding: 3px 12px; font-size: 18px; }
+  .mission .ms-free { color: #5d4037; font-size: 14px; }
+  .mission .ms-list li { background: #fff; border: 2px solid #ffb300; padding: 12px; }
+  .mission .ms-list li b { font-size: 17px; }
+  .mission .ms-list li.ok { background: #e3f6e3; border-color: #66bb6a; }
+  .mission .go-btn { font-size: 15px; font-weight: 800; }
+  .mission .ms-list li:not(.ok) .go-btn { animation: nudge 1.4s ease-in-out infinite; }
+  @keyframes nudge { 50% { transform: scale(1.1); } }
+  @media (prefers-reduced-motion: reduce) { .mission .go-btn { animation: none !important; } }
   .maker { text-align: center; color: #fff; font-size: 14px; font-weight: 700; padding: 18px 12px 24px; word-break: keep-all; overflow-wrap: anywhere; }
   .end-card { max-width: 560px; margin: 20px auto; background: #fff; border-radius: 16px; padding: 22px; text-align: center; }
   .end-card h2 { font-size: 30px; margin: 0 0 6px; }
@@ -1758,6 +1770,17 @@ function closeIntro(toMission) {
   $('intro').hidden = true;
   if (toMission && $('mission').scrollIntoView) $('mission').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
+
+// ===== 수업용 잠금: 우클릭과 개발자 도구 단축키 막기 =====
+// 가볍게 손대는 것을 막는 장치예요. 브라우저 메뉴로 여는 것까지는 막을 수 없어요.
+document.addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('keydown', e => {
+  const k = (e.key || '').toLowerCase();
+  const code = e.code || '';
+  const combo = (e.ctrlKey || e.metaKey) && (
+    ((e.shiftKey || e.altKey) && ['KeyI', 'KeyJ', 'KeyC'].includes(code)) || k === 'u' || code === 'KeyU' || k === 's' || code === 'KeyS');
+  if (e.key === 'F12' || combo) e.preventDefault();
+}, true);
 
 // ===== 시작 =====
 loadState();
