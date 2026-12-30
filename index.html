@@ -237,7 +237,7 @@
         <button class="menu-btn" onclick="openScreen(showLoan)"><span class="ic">🤝</span>대출<small>빌리고 이자 내기</small></button>
         <button class="menu-btn" onclick="openScreen(showSend)"><span class="ic">📩</span>송금<small>수수료 알아보기</small></button>
         <button class="menu-btn" onclick="openScreen(showExchange)"><span class="ic">🌍</span>환전<small>환율 확인</small></button>
-        <button class="menu-btn" onclick="openScreen(showShop)"><span class="ic">🛒</span>쇼핑<small>물건 사고 결제</small></button>
+        <button class="menu-btn" onclick="openScreen(showShop)"><span class="ic">🛒</span>쇼핑<small>경북 특산물</small></button>
         <button class="menu-btn" onclick="openScreen(showBills)"><span class="ic">💡</span>공과금<small>자동이체</small></button>
         <button class="menu-btn" onclick="openScreen(showTax)"><span class="ic">🧾</span>연말정산<small>공제 받고 환급</small></button>
         <button class="menu-btn" onclick="openScreen(showHospital)"><span class="ic">🏥</span>병원·보험<small>의료비 · 보험료</small></button>
@@ -404,6 +404,7 @@ function fresh() {
     log: [],
     deck: null,                // 남은 돌발 이벤트 카드
     event: null,               // 아직 고르지 않은 이벤트
+    local: {},                 // 특산물을 사 본 시·군
     told: {},                  // 완료 안내를 이미 보여 준 단계
     done: {},                  // 미션 달성 기록 (거래별 성공 횟수)
     quizPaid: {},              // 포인트 현금을 이미 받은 퀴즈 번호
@@ -432,6 +433,16 @@ const SHOP = [
   { name: '장난감', icon: '🧸', price: 12000 },
   { name: '이어폰', icon: '🎧', price: 20000 }
 ];
+// 경북 22개 시·군 특산물 (값은 체험용 가상 가격)
+const LOCAL = [
+  { area: '🌊 동해안·동부', items: [['포항', '과메기', '🐟', 6000], ['경주', '찰보리빵', '🥮', 4000], ['영천', '포도', '🍇', 4000], ['영덕', '대게', '🦀', 8000], ['울진', '돌미역', '🌿', 3000], ['울릉', '오징어', '🦑', 6000]] },
+  { area: '🌾 서부', items: [['김천', '자두', '🍑', 3000], ['구미', '선산 쌀', '🌾', 7000], ['상주', '곶감', '🟠', 5000], ['문경', '오미자청', '🫙', 6000], ['성주', '참외', '🍈', 4000], ['칠곡', '벌꿀', '🍯', 7000]] },
+  { area: '🍓 남부', items: [['경산', '대추', '🟤', 3000], ['청도', '감말랭이', '🍊', 4000], ['고령', '딸기', '🍓', 5000]] },
+  { area: '⛰️ 북부', items: [['안동', '간고등어', '🐠', 6000], ['영주', '풍기 인삼', '🌱', 8000], ['의성', '마늘', '🧄', 3000], ['청송', '사과', '🍎', 4000], ['영양', '고추', '🌶️', 5000], ['예천', '참기름', '🛢️', 7000], ['봉화', '송이버섯', '🍄', 8000]] }
+];
+const LOCAL_TOTAL = LOCAL.reduce((n, g) => n + g.items.length, 0);
+let localArea = 0;        // 보고 있는 특산물 지역
+const localCount = () => Object.keys(s.local || {}).length;
 let pendingBuy = null;    // 고른 물건 (결제 방법을 고르는 중)
 
 
@@ -581,8 +592,15 @@ function finishBuy(msg) {
 }
 
 function buyWith(fn) {
-  const m = fn();
-  return m.startsWith('✅') ? finishBuy(m) : m;
+  const it = pendingBuy;
+  let m = fn();
+  if (!m.startsWith('✅')) return m;
+  if (it && it.city) {
+    s.local = s.local || {};
+    s.local[it.city] = true;
+    m += `\n📍 경북 ${it.city}의 특산물이에요! 지금까지 ${localCount()} / ${LOCAL_TOTAL}곳`;
+  }
+  return finishBuy(m);
 }
 
 function payCash(item, receipt) {
@@ -1273,10 +1291,34 @@ function showShop(extra = '') {
     run: () => { pendingBuy = it; return ''; },
     go: showPayMethod
   }));
+  btns.unshift({ label: `🍎 경북 특산물 장터 (${localCount()}/${LOCAL_TOTAL}곳)`, go: showLocal });
   btns.push({ label: '카드값 미리 갚기', off: s.cardBill === 0, run: () => payCard() });
   btns.push(back());
   drawScreen(extra, '🛒 쇼핑하기',
     `물건을 고른 뒤 결제 방법을 골라요.\n\n[결제 방법 비교]\n• 현금: 지갑에서 바로 빠져요. 현금영수증을 받을 수 있어요.\n• 체크카드: 통장에서 바로 빠져요.\n• 신용카드: 한도 안에서 먼저 쓰고, 다음 달 카드값으로 내요. 할부로 나눠 낼 수도 있어요.\n\n[이번 달 신용카드 사용 내역]\n${usage}\n[다음 달에 낼 카드값] ${won(s.cardBill)} (한도 ${won(CFG.cardLimit)})`, btns);
+}
+
+function showLocal(extra = '') {
+  const btns = LOCAL.map((g, i) => ({
+    label: `${g.area} (${g.items.filter(x => (s.local || {})[x[0]]).length}/${g.items.length})`,
+    run: () => { localArea = i; return ''; },
+    go: showRegion
+  }));
+  btns.push({ label: '쇼핑으로', sec: true, go: showShop });
+  drawScreen(extra, '🍎 경북 특산물 장터',
+    `경상북도 22개 시·군의 특산물을 만나 봐요.\n지역을 고르면 살 수 있어요.\n\n지금까지 사 본 곳: ${localCount()} / ${LOCAL_TOTAL}곳`, btns);
+}
+
+function showRegion(extra = '') {
+  const g = LOCAL[localArea];
+  const btns = g.items.map(([city, name, icon, price]) => ({
+    label: `${(s.local || {})[city] ? '✅ ' : ''}${icon} ${city} ${name} ${won(price)}`,
+    run: () => { pendingBuy = { city, name: `${city} ${name}`, icon, price }; return ''; },
+    go: showPayMethod
+  }));
+  btns.push({ label: '다른 지역 보기', sec: true, go: showLocal });
+  drawScreen(extra, `${g.area} 특산물`,
+    `물건을 고른 뒤 결제 방법을 골라요. (값은 체험용 가격이에요)\n5,000원 이상이면 신용카드 할부도 할 수 있어요.\n\n[지갑 ${won(s.wallet)} · 통장 ${won(s.bank)}]`, btns);
 }
 
 function showPayMethod(extra = '') {
